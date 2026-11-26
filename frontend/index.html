@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Veritas — Document Forensics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* ---------- Tokens ---------- */
+  :root {
+    --bg:        #F1ECE2;
+    --bg-soft:   #E9E2D3;
+    --surface:   #FAF6EC;
+    --ink:       #1B2A2E;
+    --ink-soft:  #3F4F53;
+    --muted:     #7E8B8E;
+    --line:      #DCD3C0;
+    --line-soft: #E8E0CE;
+    --accent:    #2F5D62;
+    --accent-2:  #3E7479;
+    --accent-soft:#CDDCDF;
+    --gold:      #B68A3E;
+    --gold-soft: #EBDDBE;
+    --danger:    #A8412A;
+    --warn:      #B68A3E;
+    --ok:        #4F7355;
+    --shadow-s:  0 1px 2px rgba(27,42,46,.04), 0 2px 8px rgba(27,42,46,.04);
+    --shadow-m:  0 2px 4px rgba(27,42,46,.05), 0 12px 32px rgba(27,42,46,.07);
+    --shadow-l:  0 4px 12px rgba(27,42,46,.08), 0 24px 64px rgba(27,42,46,.10);
+    --r-s: 8px;
+    --r-m: 14px;
+    --r-l: 20px;
+    --serif: "Cormorant Garamond", "Hoefler Text", Georgia, serif;
+    --sans:  "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
+    --mono:  "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.10  0 0 0 0 0.16  0 0 0 0 0.18  0 0 0 0.04 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    opacity: .55;
+    mix-blend-mode: multiply;
+    z-index: 1;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 130px 1fr;
+    min-height: 100vh;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar {
+    border-right: 1px solid var(--line);
+    padding: 20px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    background: rgba(241, 236, 226, .6);
+    backdrop-filter: blur(8px);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+  .side-mark { width: 114px; height: 114px; margin-bottom: 18px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px rgba(47,93,98,.12), 0 4px 14px rgba(47,93,98,.10); transition: transform .2s ease; flex-shrink: 0; }
+  .side-mark:hover { transform: scale(1.05); }
+  .side-mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .side-btn {
+    width: 38px; height: 38px;
+    display: grid; place-items: center;
+    border-radius: var(--r-s);
+    color: var(--ink-soft);
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease;
+  }
+  .side-btn:hover { background: var(--bg-soft); color: var(--ink); }
+  .side-btn.active { background: var(--ink); color: var(--bg); }
+  .side-btn svg { width: 18px; height: 18px; }
+  .side-spacer { flex: 1; }
+
+  /* ---------- Main ---------- */
+  .main {
+    padding: 56px clamp(20px, 6vw, 80px) 80px;
+    max-width: 1400px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  /* ---------- Hero ---------- */
+  .hero { margin-bottom: 8px; opacity: 0; animation: fadeUp .9s .1s cubic-bezier(.2,.8,.2,1) forwards; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 12px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .22em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 22px;
+  }
+  .eyebrow::before { content: ""; width: 28px; height: 1px; background: var(--accent); }
+  .hero h1 {
+    font-family: var(--serif); font-weight: 500;
+    font-size: clamp(44px, 6vw, 72px); letter-spacing: -.015em;
+    line-height: 1.0; margin: 0;
+  }
+  .hero h1 i { font-style: italic; font-weight: 400; color: var(--accent); }
+  .lede {
+    color: var(--ink-soft); font-size: 16.5px; margin: 22px 0 40px;
+    max-width: 620px; line-height: 1.6;
+    opacity: 0; animation: fadeUp .9s .25s cubic-bezier(.2,.8,.2,1) forwards;
+  }
+
+  /* ---------- Stage ---------- */
+  .stage {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--r-l); box-shadow: var(--shadow-m); padding: 28px;
+    opacity: 0; animation: fadeUp .9s .4s cubic-bezier(.2,.8,.2,1) forwards;
+  }
+
+  /* ---------- Drop zone ---------- */
+  .dropzone {
+    position: relative; border: 1.5px dashed var(--line); border-radius: var(--r-m);
+    padding: 60px 28px; text-align: center;
+    background: radial-gradient(800px 220px at 50% -20%, rgba(47,93,98,.06), transparent 60%), var(--bg-soft);
+    transition: border-color .25s ease, background .25s ease, transform .25s ease;
+    cursor: pointer; overflow: hidden;
+  }
+  .dropzone:hover { border-color: var(--accent); }
+  .dropzone.dragover {
+    border-color: var(--accent);
+    background: radial-gradient(600px 240px at 50% 50%, rgba(47,93,98,.12), transparent 70%), var(--bg-soft);
+    transform: scale(1.005);
+  }
+  .dropzone.dragover .pulse-ring { opacity: 1; transform: scale(1); }
+
+  .pulse-ring {
+    position: absolute; inset: 12px; border-radius: 12px;
+    border: 1.5px solid var(--accent); opacity: 0; transform: scale(.97);
+    transition: opacity .25s ease, transform .35s ease; pointer-events: none;
+  }
+
+  .drop-icon {
+    width: 64px; height: 64px; margin: 0 auto 18px; color: var(--accent);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 50%;
+    display: grid; place-items: center; box-shadow: var(--shadow-s);
+  }
+  .drop-icon svg { width: 26px; height: 26px; }
+
+  .drop-title {
+    font-family: var(--serif); font-size: 32px; font-weight: 500;
+    letter-spacing: -.01em; margin: 0 0 8px; line-height: 1.1;
+  }
+  .drop-title em { font-style: italic; font-weight: 400; color: var(--accent); }
+  .drop-sub { color: var(--muted); font-size: 14px; margin: 0 0 22px; }
+  .drop-formats { display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .chip {
+    font-family: var(--mono); font-size: 11px; color: var(--ink-soft);
+    background: var(--surface); border: 1px solid var(--line);
+    padding: 4px 10px; border-radius: 999px; letter-spacing: .04em;
+  }
+
+  .browse {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 18px;
+    background: var(--ink); color: var(--bg); border: none; padding: 12px 22px;
+    border-radius: 999px; font-family: var(--sans); font-weight: 600;
+    font-size: 13.5px; cursor: pointer;
+    transition: background .2s ease, transform .2s ease; letter-spacing: .01em;
+  }
+  .browse:hover { background: #2a3d42; transform: translateY(-1px); }
+  .browse svg { width: 14px; height: 14px; }
+
+  .sample-link {
+    display: block; margin-top: 16px; color: var(--accent); font-size: 13px;
+    text-decoration: none; border-bottom: 1px dotted var(--accent);
+    width: fit-content; margin-left: auto; margin-right: auto;
+    padding-bottom: 1px; cursor: pointer; font-style: italic;
+    font-family: var(--serif); font-size: 16px;
+  }
+  .sample-link:hover { color: var(--accent-2); }
+
+  /* ---------- Analyzing ---------- */
+  .analyzing { display: none; padding: 40px 28px; text-align: center; }
+  .analyzing.active { display: block; }
+  .scanner {
+    position: relative; width: 220px; height: 280px; margin: 0 auto 28px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+    box-shadow: var(--shadow-m); overflow: hidden;
+  }
+  .scanner::before {
+    content: ""; position: absolute; inset: 16px;
+    background:
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 16px / 70% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 28px / 85% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 40px / 60% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 60px / 90% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 72px / 75% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 84px / 80% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 104px / 65% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 116px / 88% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 128px / 70% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 148px / 82% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 160px / 60% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 172px / 76% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 192px / 84% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 204px / 70% 1px no-repeat,
+      linear-gradient(var(--line-soft), var(--line-soft)) 0 224px / 90% 1px no-repeat;
+  }
+  .scan-bar {
+    position: absolute; left: 0; right: 0; height: 36px;
+    background: linear-gradient(180deg, transparent, rgba(47,93,98,.30), transparent);
+    box-shadow: 0 0 14px rgba(47,93,98,.35);
+    animation: scan 2.4s ease-in-out infinite;
+  }
+  @keyframes scan { 0% { top: -10%; } 50% { top: 90%; } 100% { top: -10%; } }
+  .analyzing h3 { font-family: var(--serif); font-size: 28px; font-weight: 500; margin: 0 0 6px; }
+  .analyzing p { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
+  .stage-list { list-style: none; padding: 0; margin: 0 auto; max-width: 380px; text-align: left; }
+  .stage-list li {
+    padding: 11px 0; display: flex; align-items: center; gap: 12px;
+    font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line-soft);
+    transition: color .3s ease;
+  }
+  .stage-list li:last-child { border-bottom: none; }
+  .stage-list li.done { color: var(--ink); }
+  .stage-list li.active { color: var(--ink); font-weight: 500; }
+  .stage-dot {
+    width: 8px; height: 8px; border-radius: 999px; background: var(--line);
+    flex-shrink: 0; transition: background .3s ease, transform .3s ease;
+  }
+  .stage-list li.active .stage-dot { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+  .stage-list li.done .stage-dot { background: var(--ok); }
+  @keyframes pulse {
+    0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(47,93,98,.5); }
+    50% { transform: scale(1.2); box-shadow: 0 0 0 6px rgba(47,93,98,0); }
+  }
+
+  /* ---------- Error state ---------- */
+  .error-state { display: none; padding: 40px 28px; text-align: center; }
+  .error-state.active { display: block; }
+  .error-icon {
+    width: 64px; height: 64px; margin: 0 auto 18px;
+    background: rgba(168,65,42,.12); border: 1px solid rgba(168,65,42,.3);
+    border-radius: 50%; display: grid; place-items: center; color: var(--danger);
+  }
+  .error-icon svg { width: 28px; height: 28px; }
+  .error-state h3 { font-family: var(--serif); font-size: 26px; margin: 0 0 8px; }
+  .error-state p { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+
+  /* ---------- Results ---------- */
+  .results { display: none; }
+  .results.active { display: block; animation: fadeUp .6s cubic-bezier(.2,.8,.2,1); }
+
+  .verdict {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 24px;
+    align-items: center; padding: 26px 28px;
+    background: linear-gradient(135deg, rgba(168,65,42,.08), rgba(168,65,42,.03));
+    border: 1px solid rgba(168,65,42,.22); border-radius: var(--r-m); margin-bottom: 24px;
+  }
+  .verdict.verdict-authentic {
+    background: linear-gradient(135deg, rgba(79,115,85,.08), rgba(79,115,85,.03));
+    border-color: rgba(79,115,85,.22);
+  }
+  .verdict.verdict-uncertain {
+    background: linear-gradient(135deg, rgba(182,138,62,.08), rgba(182,138,62,.03));
+    border-color: rgba(182,138,62,.22);
+  }
+  .verdict-badge {
+    width: 64px; height: 64px; border-radius: 50%; background: var(--danger);
+    color: var(--bg); display: grid; place-items: center;
+    box-shadow: 0 8px 24px rgba(168,65,42,.3);
+  }
+  .verdict.verdict-authentic .verdict-badge { background: var(--ok); box-shadow: 0 8px 24px rgba(79,115,85,.3); }
+  .verdict.verdict-uncertain .verdict-badge { background: var(--gold); box-shadow: 0 8px 24px rgba(182,138,62,.3); }
+  .verdict-badge svg { width: 30px; height: 30px; }
+  .verdict h2 { font-family: var(--serif); font-size: 32px; font-weight: 500; margin: 0 0 4px; letter-spacing: -.01em; }
+  .verdict h2 em { font-style: italic; font-weight: 400; color: var(--danger); }
+  .verdict.verdict-authentic h2 em { color: var(--ok); }
+  .verdict.verdict-uncertain h2 em { color: var(--gold); }
+  .verdict p { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.5; }
+  .confidence { text-align: right; }
+  .confidence-num {
+    font-family: var(--serif); font-size: 48px; font-weight: 500;
+    color: var(--danger); line-height: 1;
+  }
+  .verdict.verdict-authentic .confidence-num { color: var(--ok); }
+  .verdict.verdict-uncertain .confidence-num { color: var(--gold); }
+  .confidence-label {
+    display: block; font-family: var(--mono); font-size: 10px;
+    text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin-top: 6px;
+  }
+
+  /* file meta strip */
+  .file-meta-strip {
+    display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 20px;
+    padding: 12px 16px; background: var(--bg-soft);
+    border: 1px solid var(--line); border-radius: var(--r-s);
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+  }
+  .file-meta-strip span { display: flex; align-items: center; gap: 6px; }
+  .file-meta-strip b { color: var(--ink-soft); font-weight: 500; }
+
+  /* metrics */
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 28px; }
+  .metric {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m);
+    padding: 18px 20px; transition: transform .25s ease, box-shadow .25s ease;
+  }
+  .metric:hover { transform: translateY(-2px); box-shadow: var(--shadow-s); }
+  .metric-label { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin-bottom: 10px; }
+  .metric-value { font-family: var(--serif); font-size: 28px; font-weight: 500; line-height: 1; margin-bottom: 10px; }
+  .metric-bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .metric-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 2px; width: 0%; transition: width 1.4s cubic-bezier(.2,.8,.2,1); }
+
+  /* main grid */
+  .grid { display: grid; grid-template-columns: 1fr 380px; gap: 24px; }
+  @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+
+  /* panels */
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); overflow: hidden; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid var(--line-soft); }
+  .panel-title { font-family: var(--serif); font-size: 20px; font-weight: 500; margin: 0; }
+  .panel-tools { display: flex; gap: 6px; }
+  .ptool {
+    width: 32px; height: 32px; display: grid; place-items: center;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft);
+    cursor: pointer; color: var(--ink-soft); transition: background .2s, color .2s;
+  }
+  .ptool:hover { background: var(--ink); color: var(--bg); }
+  .ptool svg { width: 14px; height: 14px; }
+
+  .doc-stage { background: var(--bg-soft); padding: 30px; overflow: auto; max-height: 720px; position: relative; }
+  .doc {
+    background: #fff; width: 100%; max-width: 580px;
+    aspect-ratio: 8.5 / 11; margin: 0 auto;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 12px 40px rgba(0,0,0,.10);
+    position: relative; transform-origin: top center; transition: transform .3s ease;
+  }
+  .doc.real-doc { aspect-ratio: unset; }
+  .doc-svg { width: 100%; height: 100%; display: block; }
+  .doc img.doc-img { width: 100%; height: auto; display: block; }
+
+  /* annotations */
+  .anno {
+    position: absolute; border: 2px solid var(--accent); border-radius: 4px;
+    background: rgba(47,93,98,.08); cursor: pointer; opacity: 0; transform: scale(.9);
+    transition: opacity .4s ease, transform .4s ease, background .2s ease, border-color .2s ease;
+  }
+  .anno.show { opacity: 1; transform: scale(1); }
+  .anno:hover, .anno.focused { background: rgba(47,93,98,.18); border-color: var(--accent-2); }
+  .anno .marker {
+    position: absolute; top: -10px; left: -10px; width: 22px; height: 22px;
+    background: var(--accent); color: var(--bg); border-radius: 50%;
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    display: grid; place-items: center; box-shadow: 0 2px 6px rgba(27,42,46,.2);
+  }
+  .anno.severity-high { border-color: var(--danger); background: rgba(168,65,42,.10); }
+  .anno.severity-high .marker { background: var(--danger); }
+  .anno.severity-med { border-color: var(--gold); background: rgba(182,138,62,.12); }
+  .anno.severity-med .marker { background: var(--gold); }
+
+  /* findings */
+  .findings-list { padding: 8px; max-height: 720px; overflow: auto; }
+  .finding {
+    padding: 14px; border-radius: var(--r-s); border: 1px solid transparent;
+    cursor: pointer; transition: background .2s ease, border-color .2s ease; margin-bottom: 4px;
+  }
+  .finding:hover { background: var(--bg-soft); }
+  .finding.focused { background: var(--bg-soft); border-color: var(--line); }
+  .finding-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .finding-num {
+    width: 22px; height: 22px; border-radius: 50%; background: var(--accent);
+    color: var(--bg); font-family: var(--mono); font-size: 11px; font-weight: 600;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .finding.severity-high .finding-num { background: var(--danger); }
+  .finding.severity-med .finding-num { background: var(--gold); }
+  .finding-title { font-family: var(--serif); font-size: 17px; font-weight: 500; flex: 1; }
+  .sev-pill {
+    font-family: var(--mono); font-size: 9px; text-transform: uppercase;
+    letter-spacing: .12em; padding: 3px 8px; border-radius: 999px;
+    background: var(--bg-soft); color: var(--ink-soft);
+  }
+  .finding.severity-high .sev-pill { background: rgba(168,65,42,.12); color: var(--danger); }
+  .finding.severity-med .sev-pill { background: rgba(182,138,62,.18); color: var(--gold); }
+  .finding-desc { font-size: 13.5px; color: var(--ink-soft); line-height: 1.55; margin: 8px 0 10px 32px; }
+  .finding-meta {
+    display: flex; gap: 10px; margin-left: 32px; font-family: var(--mono);
+    font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em;
+    flex-wrap: wrap;
+  }
+
+  /* actions */
+  .actions { margin-top: 24px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn {
+    padding: 12px 20px; border-radius: 999px; font-family: var(--sans); font-weight: 600;
+    font-size: 13.5px; cursor: pointer; border: 1px solid transparent;
+    display: inline-flex; align-items: center; gap: 8px;
+    transition: background .2s ease, transform .2s ease, color .2s ease;
+    text-decoration: none;
+  }
+  .btn svg { width: 14px; height: 14px; }
+  .btn-primary { background: var(--ink); color: var(--bg); }
+  .btn-primary:hover { background: #2a3d42; transform: translateY(-1px); }
+  .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn-ghost:hover { background: var(--bg-soft); }
+
+  /* share tooltip */
+  .share-wrap { position: relative; display: inline-flex; }
+  .share-tip {
+    position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: var(--bg); font-size: 12px; padding: 5px 10px;
+    border-radius: 6px; white-space: nowrap; opacity: 0; pointer-events: none;
+    transition: opacity .2s;
+  }
+  .share-tip.show { opacity: 1; }
+
+  /* file pill */
+  .file-pill {
+    display: none; align-items: center; gap: 12px; padding: 12px 18px;
+    background: var(--bg-soft); border: 1px solid var(--line); border-radius: 999px;
+    margin-bottom: 18px; width: fit-content;
+  }
+  .file-pill.show { display: inline-flex; }
+  .file-pill .file-ic {
+    width: 28px; height: 28px; background: var(--accent); color: var(--bg);
+    border-radius: 6px; display: grid; place-items: center;
+  }
+  .file-pill .file-ic svg { width: 14px; height: 14px; }
+  .file-name { font-size: 13.5px; font-weight: 600; }
+  .file-size { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  /* tooltip (hover on annotation) */
+  .anno-tooltip {
+    position: absolute; background: var(--ink); color: var(--bg); font-size: 12px;
+    padding: 6px 10px; border-radius: 6px; pointer-events: none; opacity: 0;
+    transform: translate(-50%, -110%); transition: opacity .15s ease;
+    white-space: nowrap; z-index: 10;
+  }
+  .anno-tooltip.show { opacity: 1; }
+
+  /* limitations panel */
+  .limitations-panel {
+    margin-top: 24px; border: 1px solid var(--line); border-radius: var(--r-m);
+    background: var(--bg-soft); overflow: hidden;
+  }
+  .limitations-toggle {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; background: none; border: none; cursor: pointer;
+    font-family: var(--sans); font-size: 13.5px; font-weight: 600; color: var(--ink-soft);
+    text-align: left;
+  }
+  .limitations-toggle:hover { color: var(--ink); }
+  .limitations-toggle svg { width: 14px; height: 14px; transition: transform .25s ease; }
+  .limitations-toggle.open svg { transform: rotate(180deg); }
+  .limitations-body {
+    display: none; padding: 0 20px 16px;
+    font-size: 13px; color: var(--muted); line-height: 1.6;
+  }
+  .limitations-body.open { display: block; }
+  .limitations-body li { margin-bottom: 4px; }
+  .limitations-body ul { margin: 0; padding-left: 18px; }
+
+  /* footnote */
+  .footnote { margin-top: 28px; font-size: 13px; color: var(--muted); text-align: center; font-style: italic; font-family: var(--serif); }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+  @media (max-width: 640px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { position: relative; height: auto; flex-direction: row; padding: 12px 16px; gap: 4px; overflow-x: auto; }
+    .side-mark { width: 48px; height: 48px; margin-bottom: 0; margin-right: 8px; }
+    .side-spacer { display: none; }
+    .main { padding: 28px 16px 60px; }
+    .verdict { grid-template-columns: auto 1fr; }
+    .confidence { grid-column: 1/-1; text-align: left; display: flex; align-items: baseline; gap: 12px; }
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Sidebar -->
+  <nav class="sidebar" aria-label="Primary">
+    <div class="side-mark" title="OpenEyes Technologies">
+      <img src="/northstar/OETI%20(1).png" alt="OpenEyes Technologies" />
+    </div>
+    <div class="side-btn" id="newAnalysisBtn" title="New analysis">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </div>
+    <div class="side-btn active" title="Forensics">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </div>
+    <div class="side-btn" title="History">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><line x1="12" y1="7" x2="12" y2="12"/><line x1="12" y1="12" x2="15" y2="14"/></svg>
+    </div>
+    <div class="side-btn" title="Library">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4"/><path d="M3 17l9 4 9-4"/></svg>
+    </div>
+    <div class="side-btn" title="Reports">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    </div>
+    <div class="side-btn" title="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </div>
+    <div class="side-spacer"></div>
+    <div class="side-btn" title="Account">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+
+    <header class="hero">
+      <div class="eyebrow">Document Integrity · Forensic Analysis</div>
+      <h1>Veritas <i>— evidence in every pixel.</i></h1>
+    </header>
+    <p class="lede">
+      Drop in a document. We'll examine it for signs of digital tampering — pixel-level inconsistencies, font mismatches, metadata anomalies, and the quiet traces of manipulation.
+    </p>
+
+    <section class="stage">
+
+      <div class="file-pill" id="filePill">
+        <div class="file-ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <div>
+          <div class="file-name" id="fileName">document.pdf</div>
+        </div>
+        <div class="file-size" id="fileSize">—</div>
+      </div>
+
+      <!-- Drop zone -->
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload document">
+        <div class="pulse-ring"></div>
+        <div class="drop-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <h2 class="drop-title">Drop a document <em>to begin</em></h2>
+        <p class="drop-sub">documents are processed server-side in a private, isolated environment.</p>
+
+        <button class="browse" type="button" id="browseBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          Choose file
+        </button>
+
+        <div style="margin-top: 24px;">
+          <div class="drop-formats">
+            <span class="chip">PDF</span>
+            <span class="chip">PNG</span>
+            <span class="chip">JPG</span>
+            <span class="chip">TIFF</span>
+            <span class="chip">DOCX</span>
+          </div>
+        </div>
+
+        <a class="sample-link" id="sampleLink">try a sample document →</a>
+
+        <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg,.tiff,.docx" hidden />
+      </div>
+
+      <!-- Analyzing -->
+      <div class="analyzing" id="analyzing">
+        <div class="scanner"><div class="scan-bar"></div></div>
+        <h3>Examining the document</h3>
+        <p>Cross-referencing pixels, fonts, structure, and metadata.</p>
+        <ul class="stage-list" id="stageList">
+          <li><span class="stage-dot"></span>Parsing document structure</li>
+          <li><span class="stage-dot"></span>Extracting embedded metadata</li>
+          <li><span class="stage-dot"></span>Analyzing pixel-level noise patterns</li>
+          <li><span class="stage-dot"></span>Detecting font and rendering inconsistencies</li>
+          <li><span class="stage-dot"></span>Scanning for digital signature artifacts</li>
+          <li><span class="stage-dot"></span>Compiling forensic report</li>
+        </ul>
+      </div>
+
+      <!-- Error state -->
+      <div class="error-state" id="errorState">
+        <div class="error-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <h3>Analysis failed</h3>
+        <p id="errorMsg">An error occurred during analysis.</p>
+        <button class="btn btn-ghost" id="retryBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+          Try again
+        </button>
+      </div>
+
+      <!-- Results -->
+      <div class="results" id="results">
+
+        <div class="file-meta-strip" id="fileMeta"></div>
+
+        <div class="verdict" id="verdictBox">
+          <div class="verdict-badge" id="verdictBadge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+          <div>
+            <h2 id="verdictTitle">Likely <em>tampered</em></h2>
+            <p id="verdictDesc">Multiple anomalies detected across pixel, font, and metadata layers.</p>
+          </div>
+          <div class="confidence">
+            <div class="confidence-num" id="confidenceNum">0%</div>
+            <span class="confidence-label" id="confidenceLabel">Manipulation confidence</span>
+          </div>
+        </div>
+
+        <div class="metrics">
+          <div class="metric">
+            <div class="metric-label">Pixel anomalies</div>
+            <div class="metric-value" id="mPixel">0</div>
+            <div class="metric-bar"><span id="bPixel"></span></div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Font shifts</div>
+            <div class="metric-value" id="mFont">0</div>
+            <div class="metric-bar"><span id="bFont"></span></div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Metadata flags</div>
+            <div class="metric-value" id="mMeta">0</div>
+            <div class="metric-bar"><span id="bMeta"></span></div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Compression layers</div>
+            <div class="metric-value" id="mComp">0</div>
+            <div class="metric-bar"><span id="bComp"></span></div>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="panel">
+            <div class="panel-head">
+              <h3 class="panel-title">Annotated document</h3>
+              <div class="panel-tools">
+                <div class="ptool" id="zoomIn" title="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+                <div class="ptool" id="zoomOut" title="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="8" y1="11" x2="14" y2="11"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+                <div class="ptool" id="toggleAnno" title="Toggle annotations"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></div>
+              </div>
+            </div>
+            <div class="doc-stage" id="docStage">
+              <div class="doc" id="doc">
+                <!-- content injected by JS -->
+              </div>
+              <div class="anno-tooltip" id="annoTooltip"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3 class="panel-title">Findings</h3>
+              <span class="chip" id="findingsCount">0 issues</span>
+            </div>
+            <div class="findings-list" id="findingsList"></div>
+          </div>
+        </div>
+
+        <!-- Limitations panel -->
+        <div class="limitations-panel" id="limitationsPanel" style="display:none">
+          <button class="limitations-toggle" id="limitationsToggle" type="button">
+            <span>Methodology &amp; Limitations</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="limitations-body" id="limitationsBody">
+            <ul id="limitationsList"></ul>
+          </div>
+        </div>
+
+        <div class="actions">
+          <a class="btn btn-primary" id="downloadBtn" href="#" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download forensic report
+          </a>
+          <button class="btn btn-ghost" id="newScanBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            Analyze another
+          </button>
+          <div class="share-wrap">
+            <button class="btn btn-ghost" id="shareBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+              Share
+            </button>
+            <div class="share-tip" id="shareTip">Link copied!</div>
+          </div>
+        </div>
+
+        <p class="footnote">Veritas examines documents heuristically — results indicate statistical likelihood, not legal certainty. Not a substitute for expert forensic examination.</p>
+      </div>
+
+    </section>
+  </main>
+</div>
+
+<!-- Embedded sample SVG (shown when page_image_url is null) -->
+<template id="sampleSvg">
+  <svg class="doc-svg" viewBox="0 0 850 1100" xmlns="http://www.w3.org/2000/svg">
+    <text x="60" y="100" font-family="Cormorant Garamond, Georgia, serif" font-size="32" fill="#1B2A2E" font-weight="500">Service Agreement</text>
+    <line x1="60" y1="120" x2="790" y2="120" stroke="#DCD3C0" stroke-width="1"/>
+    <text x="60" y="148" font-family="Manrope, sans-serif" font-size="11" fill="#7E8B8E" letter-spacing="1">CONTRACT NO. SA-2024-0871   ·   EXECUTED 14 MARCH 2024</text>
+    <text x="60" y="200" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">This agreement is entered into between Halden &amp; Roe LLP ("Provider")</text>
+    <text x="60" y="222" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">and the undersigned client, effective as of the date listed above.</text>
+    <text x="60" y="270" font-family="Cormorant Garamond, serif" font-size="18" fill="#1B2A2E" font-weight="500">1.  Scope of Services</text>
+    <text x="60" y="298" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">Provider shall furnish advisory services as described in Schedule A,</text>
+    <text x="60" y="320" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">delivered over a period of twelve (12) months commencing on the</text>
+    <text x="60" y="342" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">effective date set forth herein.</text>
+    <text x="60" y="390" font-family="Cormorant Garamond, serif" font-size="18" fill="#1B2A2E" font-weight="500">2.  Compensation</text>
+    <text x="60" y="418" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">In consideration of services rendered, Client shall remit a total fee of</text>
+    <text x="60" y="440" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">$<tspan font-family="Times New Roman, serif" font-size="14" fill="#0a0a0a">285,000.00</tspan> USD, payable in quarterly installments per Section 2.3.</text>
+    <text x="60" y="462" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">All payments shall be made via wire transfer to the account on file.</text>
+    <text x="60" y="510" font-family="Cormorant Garamond, serif" font-size="18" fill="#1B2A2E" font-weight="500">3.  Term &amp; Termination</text>
+    <text x="60" y="538" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">Either party may terminate this agreement with thirty (30) days written</text>
+    <text x="60" y="560" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">notice, subject to the conditions outlined in Section 3.2 hereof.</text>
+    <text x="60" y="608" font-family="Cormorant Garamond, serif" font-size="18" fill="#1B2A2E" font-weight="500">4.  Confidentiality</text>
+    <text x="60" y="636" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">All proprietary information exchanged shall remain confidential for a</text>
+    <text x="60" y="658" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">period of five (5) years following termination of this agreement.</text>
+    <text x="60" y="730" font-family="Manrope, sans-serif" font-size="13" fill="#1B2A2E">Dated this <tspan font-family="Courier, monospace" font-size="13" fill="#0a0a0a">14th</tspan> day of March, 2024.</text>
+    <line x1="60" y1="820" x2="320" y2="820" stroke="#1B2A2E" stroke-width="1"/>
+    <text x="60" y="838" font-family="Manrope, sans-serif" font-size="11" fill="#7E8B8E">Authorized Signatory, Halden &amp; Roe LLP</text>
+    <line x1="450" y1="820" x2="710" y2="820" stroke="#1B2A2E" stroke-width="1"/>
+    <text x="450" y="838" font-family="Manrope, sans-serif" font-size="11" fill="#7E8B8E">Client Signature</text>
+    <path d="M 470 805 Q 490 780, 510 800 T 560 798 Q 580 810, 600 795 T 660 800" stroke="#1B2A2E" stroke-width="1.5" fill="none"/>
+    <line x1="60" y1="1020" x2="790" y2="1020" stroke="#DCD3C0" stroke-width="1"/>
+    <text x="60" y="1048" font-family="Manrope, sans-serif" font-size="10" fill="#7E8B8E">Halden &amp; Roe LLP   ·   1841 Wescott Avenue, Suite 400   ·   Boston, MA 02116</text>
+    <text x="790" y="1048" font-family="Manrope, sans-serif" font-size="10" fill="#7E8B8E" text-anchor="end">Page 1 of 1</text>
+  </svg>
+</template>
+
+<script>
+  const API = '/northstar/api';
+
+  // ── DOM refs ──────────────────────────────────────────────────────────────
+  const dropzone    = document.getElementById('dropzone');
+  const fileInput   = document.getElementById('fileInput');
+  const browseBtn   = document.getElementById('browseBtn');
+  const sampleLink  = document.getElementById('sampleLink');
+  const filePill    = document.getElementById('filePill');
+  const fileNameEl  = document.getElementById('fileName');
+  const fileSizeEl  = document.getElementById('fileSize');
+  const analyzing   = document.getElementById('analyzing');
+  const errorState  = document.getElementById('errorState');
+  const errorMsg    = document.getElementById('errorMsg');
+  const retryBtn    = document.getElementById('retryBtn');
+  const results     = document.getElementById('results');
+  const stageList   = document.getElementById('stageList');
+  const newScanBtn  = document.getElementById('newScanBtn');
+  const newAnalBtn  = document.getElementById('newAnalysisBtn');
+  const docEl       = document.getElementById('doc');
+  const docStage    = document.getElementById('docStage');
+  const findingsList= document.getElementById('findingsList');
+  const findingsCount=document.getElementById('findingsCount');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const shareBtn    = document.getElementById('shareBtn');
+  const shareTip    = document.getElementById('shareTip');
+  const annoTooltip = document.getElementById('annoTooltip');
+
+  function bytes(n) {
+    if (!n) return '—';
+    if (n < 1024) return n + ' B';
+    if (n < 1024*1024) return (n/1024).toFixed(0) + ' KB';
+    return (n/1024/1024).toFixed(1) + ' MB';
+  }
+
+  // ── Drag & drop ───────────────────────────────────────────────────────────
+  ['dragenter','dragover'].forEach(ev => {
+    dropzone.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); dropzone.classList.add('dragover'); });
+  });
+  ['dragleave','drop'].forEach(ev => {
+    dropzone.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); dropzone.classList.remove('dragover'); });
+  });
+  dropzone.addEventListener('drop', e => {
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+  dropzone.addEventListener('click', e => {
+    if (e.target === browseBtn || browseBtn.contains(e.target)) return;
+    if (e.target === sampleLink) return;
+    fileInput.click();
+  });
+  browseBtn.addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+  sampleLink.addEventListener('click', e => {
+    e.stopPropagation();
+    handleSample();
+  });
+
+  // ── File handling ─────────────────────────────────────────────────────────
+  function handleFile(file) {
+    fileNameEl.textContent = file.name;
+    fileSizeEl.textContent = bytes(file.size);
+    filePill.classList.add('show');
+    dropzone.style.display = 'none';
+
+    const fd = new FormData();
+    fd.append('file', file);
+    const apiPromise = fetch(`${API}/analyze`, { method: 'POST', body: fd })
+      .then(parseApiResponse);
+
+    runAnalysis(apiPromise);
+  }
+
+  function handleSample() {
+    fileNameEl.textContent = 'service_agreement_signed.pdf';
+    fileSizeEl.textContent = '428 KB';
+    filePill.classList.add('show');
+    dropzone.style.display = 'none';
+
+    const apiPromise = fetch(`${API}/sample`).then(parseApiResponse);
+    runAnalysis(apiPromise);
+  }
+
+  async function parseApiResponse(response) {
+    const contentType = response.headers.get('content-type') || '';
+    const payload = contentType.includes('application/json')
+      ? await response.json()
+      : await response.text();
+
+    if (!response.ok) {
+      const message = typeof payload === 'object' && payload !== null
+        ? payload.detail || payload.message || 'Analysis failed'
+        : payload || `Analysis failed with status ${response.status}`;
+      throw new Error(message);
+    }
+
+    return payload;
+  }
+
+  // ── Analysis animation ────────────────────────────────────────────────────
+  function runAnalysis(apiPromise) {
+    analyzing.classList.add('active');
+    errorState.classList.remove('active');
+    results.classList.remove('active');
+
+    const stages = stageList.querySelectorAll('li');
+    let i = 0;
+    let animDone = false;
+    let apiDone = false;
+    let apiData = null;
+    let apiError = null;
+
+    apiPromise
+      .then(data => { apiData = data; apiDone = true; tryFinish(); })
+      .catch(err => { apiError = err; apiDone = true; tryFinish(); });
+
+    function tryFinish() {
+      if (!animDone || !apiDone) return; // wait for animation and API
+      analyzing.classList.remove('active');
+      if (apiError) {
+        showError(apiError);
+      } else if (apiData) {
+        showResults(apiData);
+      } else {
+        showError('Analysis returned no result. Please try again.');
+      }
+    }
+
+    function nextStage() {
+      if (i > 0) {
+        stages[i-1].classList.remove('active');
+        stages[i-1].classList.add('done');
+      }
+      if (i < stages.length) {
+        stages[i].classList.add('active');
+        i++;
+        setTimeout(nextStage, 480 + Math.random() * 240);
+      } else {
+        setTimeout(() => {
+          animDone = true;
+          tryFinish();
+        }, 360);
+      }
+    }
+    nextStage();
+  }
+
+  // ── Error display ─────────────────────────────────────────────────────────
+  function showError(msg) {
+    errorMsg.textContent = msg instanceof Error
+      ? msg.message
+      : (typeof msg === 'string' ? msg : 'An unexpected error occurred. Please try a different file.');
+    errorState.classList.add('active');
+  }
+
+  retryBtn.addEventListener('click', resetAll);
+
+  // ── Results display ───────────────────────────────────────────────────────
+  function showResults(data) {
+    results.classList.add('active');
+
+    // File meta strip
+    const metaStrip = document.getElementById('fileMeta');
+    const versionTag = data.analyzer_version ? `<span><b>Analyzer:</b> v${data.analyzer_version}</span>` : '';
+    metaStrip.innerHTML = `
+      <span><b>File:</b> ${data.filename}</span>
+      <span><b>Size:</b> ${bytes(data.file_size)}</span>
+      <span><b>SHA-256:</b> ${(data.file_hash || '').slice(0,16)}…</span>
+      ${versionTag}
+    `;
+
+    // Verdict
+    const verdictBox   = document.getElementById('verdictBox');
+    const verdictBadge = document.getElementById('verdictBadge');
+    const verdictTitle = document.getElementById('verdictTitle');
+    const verdictDesc  = document.getElementById('verdictDesc');
+    const confNum      = document.getElementById('confidenceNum');
+    const confLabel    = document.getElementById('confidenceLabel');
+
+    verdictBox.className = 'verdict';
+    if (data.verdict === 'authentic') {
+      verdictBox.classList.add('verdict-authentic');
+      verdictBadge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
+      verdictTitle.innerHTML = 'Likely <em>authentic</em>';
+      verdictDesc.textContent = 'No significant anomalies detected. The document appears consistent across all forensic layers.';
+      confLabel.textContent = 'Authenticity confidence';
+    } else if (data.verdict === 'uncertain') {
+      verdictBox.classList.add('verdict-uncertain');
+      verdictBadge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+      verdictTitle.innerHTML = 'Result <em>uncertain</em>';
+      verdictDesc.textContent = 'Some anomalies were detected but are inconclusive. Manual review is recommended.';
+      confLabel.textContent = 'Anomaly confidence';
+    } else {
+      verdictBadge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+      verdictTitle.innerHTML = 'Likely <em>tampered</em>';
+      verdictDesc.textContent = 'Multiple anomalies detected across pixel, font, and metadata layers. We\'ve highlighted the regions of concern.';
+      confLabel.textContent = 'Manipulation confidence';
+    }
+
+    // Animate confidence counter
+    // data.confidence is always the manipulation signal [0–100].
+    // For authentic verdicts we display the complement (authenticity score).
+    const rawConf = data.confidence || 0;
+    const target = (data.verdict === 'authentic') ? (100 - rawConf) : rawConf;
+    let cur = 0;
+    const step = () => {
+      cur += Math.max(1, Math.round((target - cur) / 8));
+      if (cur >= target) { cur = target; confNum.textContent = cur + '%'; return; }
+      confNum.textContent = cur + '%';
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+
+    // Metrics
+    const m = data.metrics || {};
+    function animCounter(el, target) {
+      let c = 0;
+      const inc = () => { c += 1; if (c >= target) { el.textContent = target; return; } el.textContent = c; setTimeout(inc, 90); };
+      if (target > 0) setTimeout(inc, 120); else el.textContent = 0;
+    }
+    animCounter(document.getElementById('mPixel'), m.pixel_anomalies || 0);
+    animCounter(document.getElementById('mFont'),  m.font_shifts     || 0);
+    animCounter(document.getElementById('mMeta'),  m.metadata_flags  || 0);
+    animCounter(document.getElementById('mComp'),  m.compression_layers || 0);
+
+    // Fill bars (normalize: max observable ~10 for each metric)
+    function barPct(v, max) { return Math.min(100, Math.round((v / max) * 100)); }
+    setTimeout(() => {
+      document.getElementById('bPixel').style.width = barPct(m.pixel_anomalies || 0, 10) + '%';
+      document.getElementById('bFont').style.width  = barPct(m.font_shifts     || 0, 8)  + '%';
+      document.getElementById('bMeta').style.width  = barPct(m.metadata_flags  || 0, 6)  + '%';
+      document.getElementById('bComp').style.width  = barPct(m.compression_layers || 0, 5) + '%';
+    }, 80);
+
+    // Document viewer
+    docEl.innerHTML = '';
+    docEl.className = 'doc';
+    if (!data.page_image_url) {
+      // Sample: use embedded SVG
+      const tmpl = document.getElementById('sampleSvg');
+      docEl.appendChild(tmpl.content.cloneNode(true));
+    } else {
+      docEl.classList.add('real-doc');
+      const img = document.createElement('img');
+      img.className = 'doc-img';
+      img.src = data.page_image_url;
+      img.alt = 'Rendered document page';
+      docEl.appendChild(img);
+    }
+
+    // Annotations
+    const annotations = data.annotations || [];
+    annotations.forEach((ann, idx) => {
+      const div = document.createElement('div');
+      div.className = 'anno severity-' + (ann.severity === 'high' ? 'high' : ann.severity === 'medium' ? 'med' : '');
+      div.dataset.id = String(ann.id);
+      div.style.left   = (ann.x * 100) + '%';
+      div.style.top    = (ann.y * 100) + '%';
+      div.style.width  = (ann.w * 100) + '%';
+      div.style.height = (ann.h * 100) + '%';
+      const marker = document.createElement('span');
+      marker.className = 'marker';
+      marker.textContent = ann.id;
+      div.appendChild(marker);
+      docEl.appendChild(div);
+      setTimeout(() => div.classList.add('show'), 700 + idx * 220);
+    });
+
+    // Findings
+    const findings = data.findings || [];
+    findingsList.innerHTML = '';
+    findingsCount.textContent = findings.length + (findings.length === 1 ? ' issue' : ' issues');
+
+    findings.forEach(f => {
+      const div = document.createElement('div');
+      div.className = 'finding severity-' + (f.severity === 'high' ? 'high' : f.severity === 'medium' ? 'med' : '');
+      div.dataset.id = String(f.id);
+      div.innerHTML = `
+        <div class="finding-head">
+          <div class="finding-num">${f.id}</div>
+          <div class="finding-title">${f.title}</div>
+          <span class="sev-pill">${f.severity.charAt(0).toUpperCase() + f.severity.slice(1)}</span>
+        </div>
+        <p class="finding-desc">${f.description}</p>
+        <div class="finding-meta">${(f.meta || []).map((m, i) => i > 0 ? '<span>·</span><span>' + m + '</span>' : '<span>' + m + '</span>').join('')}</div>
+      `;
+      findingsList.appendChild(div);
+    });
+
+    // Download button
+    downloadBtn.href = `${API}/report/${data.id}`;
+    downloadBtn.download = `veritas_report_${data.filename || 'document'}.txt`;
+
+    // Limitations panel
+    const limPanel = document.getElementById('limitationsPanel');
+    const limList  = document.getElementById('limitationsList');
+    const lims = data.limitations || [];
+    if (lims.length > 0) {
+      limList.innerHTML = lims.map(l => `<li>${l}</li>`).join('');
+      limPanel.style.display = '';
+    }
+
+    // Cross-focus: finding ↔ annotation
+    wireInteractions();
+  }
+
+  function wireInteractions() {
+    const allFindings = document.querySelectorAll('.finding');
+    const allAnnos    = document.querySelectorAll('.anno');
+
+    function focus(id) {
+      allFindings.forEach(f => f.classList.toggle('focused', f.dataset.id === id));
+      allAnnos.forEach(a => a.classList.toggle('focused', a.dataset.id === id));
+      const target = document.querySelector('.finding[data-id="' + id + '"]');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    allFindings.forEach(f => f.addEventListener('click', () => focus(f.dataset.id)));
+    allAnnos.forEach(a => a.addEventListener('click', () => focus(a.dataset.id)));
+
+    // Annotation tooltip
+    allAnnos.forEach(a => {
+      a.addEventListener('mouseenter', () => {
+        const ann = a.dataset.id;
+        const finding = document.querySelector('.finding[data-id="' + ann + '"] .finding-title');
+        annoTooltip.textContent = finding ? finding.textContent : 'Anomaly detected';
+        annoTooltip.classList.add('show');
+      });
+      a.addEventListener('mousemove', e => {
+        const r = docStage.getBoundingClientRect();
+        annoTooltip.style.left = (e.clientX - r.left) + 'px';
+        annoTooltip.style.top  = (e.clientY - r.top) + 'px';
+      });
+      a.addEventListener('mouseleave', () => annoTooltip.classList.remove('show'));
+    });
+  }
+
+  // ── Zoom ──────────────────────────────────────────────────────────────────
+  let zoom = 1;
+  document.getElementById('zoomIn').addEventListener('click', () => {
+    zoom = Math.min(2, zoom + 0.15);
+    docEl.style.transform = `scale(${zoom})`;
+  });
+  document.getElementById('zoomOut').addEventListener('click', () => {
+    zoom = Math.max(0.6, zoom - 0.15);
+    docEl.style.transform = `scale(${zoom})`;
+  });
+  document.getElementById('toggleAnno').addEventListener('click', () => {
+    document.querySelectorAll('.anno').forEach(a => {
+      a.style.display = (a.style.display === 'none' ? '' : 'none');
+    });
+  });
+
+  // ── Limitations toggle ────────────────────────────────────────────────────
+  document.getElementById('limitationsToggle').addEventListener('click', () => {
+    const btn  = document.getElementById('limitationsToggle');
+    const body = document.getElementById('limitationsBody');
+    const open = body.classList.toggle('open');
+    btn.classList.toggle('open', open);
+  });
+
+  // ── Share ─────────────────────────────────────────────────────────────────
+  shareBtn.addEventListener('click', () => {
+    navigator.clipboard.writeText(location.href).catch(() => {});
+    shareTip.classList.add('show');
+    setTimeout(() => shareTip.classList.remove('show'), 2000);
+  });
+
+  // ── Reset ─────────────────────────────────────────────────────────────────
+  function resetAll() {
+    results.classList.remove('active');
+    analyzing.classList.remove('active');
+    errorState.classList.remove('active');
+    filePill.classList.remove('show');
+    dropzone.style.display = '';
+    fileInput.value = '';
+    stageList.querySelectorAll('li').forEach(li => li.classList.remove('active', 'done'));
+    zoom = 1;
+    docEl.style.transform = '';
+    document.getElementById('confidenceNum').textContent = '0%';
+    ['bPixel','bFont','bMeta','bComp'].forEach(id => document.getElementById(id).style.width = '0%');
+    document.getElementById('limitationsPanel').style.display = 'none';
+    document.getElementById('limitationsBody').classList.remove('open');
+    document.getElementById('limitationsToggle').classList.remove('open');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  newScanBtn.addEventListener('click', resetAll);
+  newAnalBtn.addEventListener('click', resetAll);
+</script>
+
+</body>
+</html>

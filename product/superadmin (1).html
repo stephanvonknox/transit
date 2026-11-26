@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SuperAdmin — Access Governance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ══════════════════════════════════════════════════════
+   TOKENS
+══════════════════════════════════════════════════════ */
+:root {
+  --bg:        #F5F3EE;
+  --surface:   #FFFFFF;
+  --s2:        #EDEAE3;
+  --s3:        #E4E0D7;
+  --border:    rgba(0,0,0,0.07);
+  --border-md: rgba(0,0,0,0.13);
+  --text-1:    #19180F;
+  --text-2:    #5C5A52;
+  --text-3:    #9A9890;
+  --font-d:    'Syne',sans-serif;
+  --font:      'DM Sans',sans-serif;
+  --mono:      'DM Mono',monospace;
+  --rs:6px; --rm:12px; --rl:18px; --rxl:24px;
+  --ease:   cubic-bezier(0.22,1,0.36,1);
+  --spring: cubic-bezier(0.34,1.56,0.64,1);
+  --sh-sm: 0 1px 4px rgba(0,0,0,0.06),0 0 0 1px rgba(0,0,0,0.05);
+  --sh-md: 0 4px 16px rgba(0,0,0,0.09),0 1px 4px rgba(0,0,0,0.05);
+  --sh-lg: 0 8px 28px rgba(0,0,0,0.12),0 2px 6px rgba(0,0,0,0.05);
+  --sh-panel: -8px 0 48px rgba(0,0,0,0.12),0 0 0 1px rgba(0,0,0,0.06);
+
+  --admin-bg:#EEF0FF; --admin-b2:#DDE0FF; --admin-t:#1E2566; --admin-a:#4F5FD4;
+  --staff-bg:#EDFAF3; --staff-b2:#C9EDDA; --staff-t:#0A3D20; --staff-a:#16A34A;
+  --view-bg: #FFF7E6; --view-b2: #FDEAC0; --view-t: #5C3A08; --view-a: #D97706;
+  --deny-bg: #FFF0F0; --deny-b2: #FCCECE; --deny-t: #5C0A0A; --deny-a: #DC2626;
+
+  --ac-full:   #16A34A;
+  --ac-read:   #2563EB;
+  --ac-none:   #9A9890;
+  --ac-denied: #DC2626;
+}
+
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#111009; --surface:#1A1914; --s2:#222119; --s3:#2A2920;
+    --border:rgba(255,255,255,0.072); --border-md:rgba(255,255,255,0.13);
+    --text-1:#F2EFEA; --text-2:#9A9888; --text-3:#605E56;
+    --sh-sm:0 1px 4px rgba(0,0,0,0.5),0 0 0 1px rgba(255,255,255,0.05);
+    --sh-md:0 4px 16px rgba(0,0,0,0.4),0 1px 4px rgba(0,0,0,0.3);
+    --sh-lg:0 8px 32px rgba(0,0,0,0.5),0 2px 8px rgba(0,0,0,0.3);
+    --sh-panel:-8px 0 48px rgba(0,0,0,0.5),0 0 0 1px rgba(255,255,255,0.06);
+    --admin-bg:#0E1038; --admin-b2:#1A1F5C; --admin-t:#A5ADFF; --admin-a:#818CF8;
+    --staff-bg:#071A0E; --staff-b2:#0D2818; --staff-t:#4ADE80; --staff-a:#22C55E;
+    --view-bg:#221600;  --view-b2:#332200;  --view-t:#FBD37A;  --view-a:#F59E0B;
+    --deny-bg:#1A0505;  --deny-b2:#280A0A;  --deny-t:#FCA5A5;  --deny-a:#EF4444;
+  }
+}
+
+/* ══════════════════════════════════════════════════════
+   GLOBAL SVG RULES — the heart of the fix
+   Every SVG in the page obeys these unless explicitly overridden.
+══════════════════════════════════════════════════════ */
+
+/* All inline SVG defaults */
+svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Contextual size helpers — applied via wrapper classes, not on svg directly */
+.ico-12 svg { width:12px; height:12px; }
+.ico-14 svg { width:14px; height:14px; }
+.ico-16 svg { width:16px; height:16px; }
+.ico-18 svg { width:18px; height:18px; }
+
+/* Every SVG explicitly declares w/h in JS — but these CSS rules catch any slip */
+.nav-item svg   { width:16px; height:16px; }
+.gp-ico svg     { width:16px; height:16px; }
+.gp-si svg      { width:13px; height:13px; }
+.search-box svg { width:13px; height:13px; }
+.ib svg         { width:15px; height:15px; }
+.brand-mark svg { width:16px; height:16px; }
+.sc-ico svg     { width:16px; height:16px; }
+.a-ico-wrap svg { width:16px; height:16px; }
+.perm-ico svg   { width:16px; height:16px; }
+.log-ico svg    { width:14px; height:14px; }
+.btn svg        { width:13px; height:13px; }
+.toast-ico svg  { width:14px; height:14px; }
+
+/* Access toggle cells — strictly 14×14 inside a 32×32 container */
+.ac-tog svg     { width:14px; height:14px; pointer-events:none; }
+
+/* Permission control buttons — text only, no SVG */
+/* (The pb buttons are text-only: Full / Read / None / Denied) */
+
+/* ══════════════════════════════════════════════════════
+   RESET
+══════════════════════════════════════════════════════ */
+*,*::before,*::after{ box-sizing:border-box; margin:0; padding:0; }
+html{ scroll-behavior:smooth; }
+body{
+  font-family:var(--font);
+  background:var(--bg); color:var(--text-1);
+  min-height:100vh; font-size:14px; line-height:1.5;
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+::-webkit-scrollbar{ width:5px; height:5px; }
+::-webkit-scrollbar-track{ background:transparent; }
+::-webkit-scrollbar-thumb{ background:var(--border-md); border-radius:3px; }
+::-webkit-scrollbar-thumb:hover{ background:var(--text-3); }
+
+/* ══════════════════════════════════════════════════════
+   LAYOUT
+══════════════════════════════════════════════════════ */
+.shell{ display:flex; min-height:100vh; }
+
+/* ── SIDEBAR ── */
+.sidebar{
+  width:232px; flex-shrink:0;
+  background:var(--surface); border-right:1px solid var(--border);
+  display:flex; flex-direction:column;
+  position:sticky; top:0; height:100vh; overflow:hidden; z-index:80;
+}
+.sb-head{ padding:20px 16px 16px; border-bottom:1px solid var(--border); }
+.brand{ display:flex; align-items:center; gap:10px; }
+.brand-mark{
+  width:102px; height:102px; border-radius:22px;
+  display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  transition:transform 0.2s var(--spring); overflow:hidden;
+}
+.brand-mark:hover{ transform:scale(1.07) rotate(-3deg); }
+.brand-mark img{ width:100%; height:100%; object-fit:cover; display:block; }
+.brand-name{ font-family:var(--font-d); font-weight:700; font-size:14px; letter-spacing:-0.4px; color:var(--text-1); }
+.brand-sub{ font-size:10px; color:var(--text-3); letter-spacing:0.4px; text-transform:uppercase; }
+
+.sb-nav{ padding:10px 8px; flex:1; overflow-y:auto; }
+.nav-sec{ margin-bottom:18px; }
+.nav-lbl{ font-size:9.5px; font-weight:600; letter-spacing:0.9px; text-transform:uppercase; color:var(--text-3); padding:0 10px; margin-bottom:3px; }
+.nav-item{
+  display:flex; align-items:center; gap:9px;
+  padding:8px 10px; border-radius:var(--rs);
+  color:var(--text-2); cursor:pointer;
+  transition:all 0.15s ease; font-size:13px; user-select:none; position:relative;
+}
+.nav-item:hover{ background:var(--s2); color:var(--text-1); }
+.nav-item.on{ background:var(--s2); color:var(--text-1); font-weight:500; }
+.nav-item.on::before{ content:''; position:absolute; left:0; top:5px; bottom:5px; width:3px; background:var(--text-1); border-radius:0 3px 3px 0; }
+.nav-item svg{ opacity:0.6; transition:opacity 0.15s; }
+.nav-item:hover svg,.nav-item.on svg{ opacity:1; }
+.nav-badge{ margin-left:auto; background:var(--deny-bg); color:var(--deny-a); font-size:9.5px; font-weight:700; padding:1px 6px; border-radius:10px; font-family:var(--mono); border:1px solid var(--deny-b2); }
+
+.sb-foot{ padding:10px 8px 14px; border-top:1px solid var(--border); }
+.user-row{ display:flex; align-items:center; gap:9px; padding:8px 10px; border-radius:var(--rs); cursor:pointer; transition:background 0.15s; }
+.user-row:hover{ background:var(--s2); }
+.sb-avi{ width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:#fff; flex-shrink:0; background:linear-gradient(135deg,#1e2566,#4f5fd4); }
+.u-name{ font-size:12.5px; font-weight:500; color:var(--text-1); }
+.u-role{ font-size:10px; color:var(--text-3); }
+.super-badge{ display:inline-flex; align-items:center; gap:4px; background:var(--admin-bg); color:var(--admin-a); font-size:9px; font-weight:700; padding:2px 6px; border-radius:8px; border:1px solid var(--admin-b2); letter-spacing:0.3px; margin-top:2px; }
+.super-badge svg{ width:8px; height:8px; }
+
+/* ── MAIN + TOPBAR ── */
+.main{ flex:1; min-width:0; display:flex; flex-direction:column; }
+.topbar{
+  height:56px; background:var(--surface); border-bottom:1px solid var(--border);
+  display:flex; align-items:center; padding:0 22px; gap:10px;
+  position:sticky; top:0; z-index:60; transition:box-shadow 0.2s ease;
+}
+.topbar.shadowed{ box-shadow:var(--sh-md); }
+.tb-title{ font-family:var(--font-d); font-size:15px; font-weight:700; letter-spacing:-0.4px; color:var(--text-1); flex:1; }
+.tb-mode{ font-family:var(--mono); font-size:10.5px; font-weight:500; background:var(--admin-bg); color:var(--admin-a); padding:4px 10px; border-radius:20px; border:1px solid var(--admin-b2); display:flex; align-items:center; gap:6px; }
+.mode-dot{ width:6px; height:6px; border-radius:50%; background:var(--admin-a); animation:pulse 2.2s ease infinite; }
+@keyframes pulse{ 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.6);opacity:0.55} }
+
+.search-box{ display:flex; align-items:center; gap:7px; background:var(--s2); border:1px solid var(--border); border-radius:var(--rm); padding:7px 12px; width:210px; transition:all 0.28s var(--ease); }
+.search-box:focus-within{ background:var(--surface); border-color:var(--border-md); box-shadow:0 0 0 3px rgba(79,95,212,0.1); width:255px; }
+.search-box svg{ color:var(--text-3); transition:color 0.15s; }
+.search-box:focus-within svg{ color:var(--admin-a); }
+.search-box input{ border:none; background:transparent; font-size:13px; font-family:var(--font); color:var(--text-1); outline:none; width:100%; }
+.search-box input::placeholder{ color:var(--text-3); }
+
+/* icon button — topbar */
+.ib{
+  width:34px; height:34px; border-radius:var(--rs);
+  border:1px solid var(--border); background:var(--surface);
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; transition:all 0.15s; color:var(--text-2); position:relative;
+}
+.ib:hover{ background:var(--s2); border-color:var(--border-md); color:var(--text-1); }
+.ib:active{ transform:scale(0.88); }
+.ib .dot{ position:absolute; top:6px; right:6px; width:6px; height:6px; border-radius:50%; background:var(--deny-a); border:1.5px solid var(--surface); animation:pulse 2s ease infinite; }
+
+/* ── CONTENT ── */
+.content{ flex:1; padding:22px 24px; overflow-y:auto; }
+
+/* ── STAT STRIP ── */
+.stat-strip{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:20px; }
+.sc{
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--rl);
+  padding:14px 16px; position:relative; overflow:hidden;
+  transition:transform 0.2s var(--spring),box-shadow 0.2s ease; cursor:default;
+}
+.sc::after{ content:''; position:absolute; bottom:0; left:0; right:0; height:3px; border-radius:0 0 var(--rl) var(--rl); transition:height 0.2s var(--ease); }
+.sc:hover{ transform:translateY(-2px); box-shadow:var(--sh-md); }
+.sc:hover::after{ height:4px; }
+.sc.s-staff::after{ background:var(--staff-a); }
+.sc.s-assets::after{ background:var(--admin-a); }
+.sc.s-rules::after{ background:var(--view-a); }
+.sc.s-denied::after{ background:var(--deny-a); }
+
+/* stat card icon — 28×28 rounded container, 16×16 SVG inside */
+.sc-ico{
+  width:28px; height:28px; border-radius:var(--rs);
+  display:flex; align-items:center; justify-content:center;
+  margin-bottom:10px; flex-shrink:0;
+}
+.sc.s-staff  .sc-ico{ background:var(--staff-bg); color:var(--staff-a); }
+.sc.s-assets .sc-ico{ background:var(--admin-bg); color:var(--admin-a); }
+.sc.s-rules  .sc-ico{ background:var(--view-bg);  color:var(--view-a); }
+.sc.s-denied .sc-ico{ background:var(--deny-bg);  color:var(--deny-a); }
+.sc-lbl{ font-size:10px; font-weight:600; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-3); margin-bottom:6px; }
+.sc-val{ font-family:var(--font-d); font-size:30px; font-weight:700; color:var(--text-1); letter-spacing:-1px; line-height:1; font-variant-numeric:tabular-nums; }
+.sc-note{ font-size:11px; color:var(--text-3); margin-top:4px; }
+
+/* ── TWO-COL ── */
+.gov-layout{ display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+.gov-panel{ background:var(--surface); border:1px solid var(--border); border-radius:var(--rl); display:flex; flex-direction:column; min-height:460px; overflow:hidden; transition:box-shadow 0.2s ease; }
+.gov-panel:hover{ box-shadow:var(--sh-sm); }
+
+.gp-head{ padding:14px 16px 12px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; flex-shrink:0; }
+/* panel header icon — 32×32 rounded square, 16×16 SVG stroke-1.8 inside */
+.gp-ico{ width:32px; height:32px; border-radius:var(--rs); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.gp-ico.blue{ background:var(--admin-bg); color:var(--admin-a); }
+.gp-ico.green{ background:var(--staff-bg); color:var(--staff-a); }
+.gp-title{ font-family:var(--font-d); font-size:13.5px; font-weight:700; color:var(--text-1); letter-spacing:-0.3px; }
+.gp-sub{ font-size:11px; color:var(--text-3); margin-top:1px; }
+.gp-ct{ margin-left:auto; font-family:var(--mono); font-size:11px; color:var(--text-3); background:var(--s2); padding:3px 8px; border-radius:10px; border:1px solid var(--border); white-space:nowrap; }
+
+.gp-search{ padding:10px 12px; border-bottom:1px solid var(--border); flex-shrink:0; }
+.gp-si{ display:flex; align-items:center; gap:7px; background:var(--s2); border:1px solid var(--border); border-radius:var(--rs); padding:6px 10px; transition:all 0.2s var(--ease); }
+.gp-si:focus-within{ background:var(--surface); border-color:var(--border-md); box-shadow:0 0 0 2px rgba(79,95,212,0.08); }
+.gp-si svg{ color:var(--text-3); }
+.gp-si input{ border:none; background:transparent; font-size:12.5px; font-family:var(--font); color:var(--text-1); outline:none; width:100%; }
+.gp-si input::placeholder{ color:var(--text-3); }
+.gp-list{ flex:1; overflow-y:auto; padding:8px; }
+
+/* ── STAFF CARD ── */
+.staff-card{
+  display:flex; align-items:center; gap:10px; padding:10px;
+  border-radius:var(--rm); cursor:pointer;
+  transition:all 0.16s var(--ease); border:1.5px solid transparent; margin-bottom:4px;
+  animation:cardIn 0.3s var(--ease) both;
+}
+@keyframes cardIn{ from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+.staff-card:hover{ background:var(--s2); border-color:var(--border); }
+.staff-card:active{ transform:scale(0.99); }
+.staff-card.selected{ background:var(--admin-bg); border-color:var(--admin-a); box-shadow:0 0 0 3px rgba(79,95,212,0.1); }
+.s-avi{ width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:var(--font-d); font-weight:700; font-size:13px; flex-shrink:0; color:#fff; transition:transform 0.2s var(--spring); }
+.staff-card:hover .s-avi{ transform:scale(1.08); }
+.s-name{ font-weight:600; font-size:13px; color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.staff-card.selected .s-name{ color:var(--admin-t); }
+.s-meta{ font-size:11px; color:var(--text-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.role-badge{ flex-shrink:0; font-size:9.5px; font-weight:700; padding:2px 7px; border-radius:10px; font-family:var(--mono); letter-spacing:0.2px; }
+.rb-admin { background:var(--admin-bg); color:var(--admin-a); border:1px solid var(--admin-b2); }
+.rb-senior{ background:var(--staff-bg); color:var(--staff-a); border:1px solid var(--staff-b2); }
+.rb-junior{ background:var(--view-bg);  color:var(--view-a);  border:1px solid var(--view-b2); }
+.rb-viewer{ background:var(--s2);       color:var(--text-2);  border:1px solid var(--border-md); }
+
+/* ── ASSET CARD ── */
+.asset-card{ display:flex; align-items:center; gap:10px; padding:10px; border-radius:var(--rm); cursor:default; transition:all 0.16s var(--ease); border:1.5px solid transparent; margin-bottom:4px; animation:cardIn 0.3s var(--ease) both; }
+.asset-card:hover{ background:var(--s2); border-color:var(--border); }
+/* asset icon — 36×36, 16×16 SVG, stroke-1.75, no rotation on hover */
+.a-ico-wrap{ width:36px; height:36px; border-radius:var(--rs); display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--s2); border:1px solid var(--border); color:var(--text-2); transition:background 0.15s, border-color 0.15s; }
+.asset-card:hover .a-ico-wrap{ background:var(--s3); border-color:var(--border-md); color:var(--text-1); }
+.a-name{ font-weight:600; font-size:13px; color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.a-desc{ font-size:11px; color:var(--text-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.a-type{ flex-shrink:0; font-size:9.5px; font-weight:600; padding:2px 7px; border-radius:8px; font-family:var(--mono); color:var(--text-2); background:var(--s2); border:1px solid var(--border); }
+
+/* ══════════════════════════════════════════════════════
+   ACCESS MATRIX
+══════════════════════════════════════════════════════ */
+.matrix-wrap{ background:var(--surface); border:1px solid var(--border); border-radius:var(--rl); overflow:hidden; margin-bottom:20px; }
+.matrix-head{ padding:14px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.mx-title{ font-family:var(--font-d); font-size:13.5px; font-weight:700; color:var(--text-1); letter-spacing:-0.3px; flex:1; }
+.mx-legend{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.mxl{ display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text-2); }
+/* legend uses a 10×10 rounded square swatch — not a dot, matches the toggle shape */
+.mxl-swatch{ width:10px; height:10px; border-radius:3px; flex-shrink:0; }
+.mx-hint{ font-size:11px; color:var(--text-3); padding-left:4px; border-left:1px solid var(--border); }
+
+.matrix-scroll{ overflow-x:auto; }
+.mx-table{ border-collapse:collapse; width:100%; min-width:560px; }
+.mx-table thead th{ text-align:left; padding:10px 14px; font-size:10px; font-weight:600; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-3); background:var(--s2); border-bottom:1px solid var(--border); white-space:nowrap; position:sticky; top:0; z-index:5; }
+.mx-table thead th.a-th{ text-align:center; max-width:80px; padding:8px 4px; }
+.mx-table tbody tr{ border-bottom:1px solid var(--border); transition:background 0.12s; }
+.mx-table tbody tr:last-child{ border-bottom:none; }
+.mx-table tbody tr:hover{ background:var(--s2); }
+.mx-table td{ padding:10px 14px; vertical-align:middle; }
+.mx-table td.a-td{ text-align:center; padding:7px 4px; }
+
+/* asset column header — 26×26 icon container, 14×14 SVG */
+.ahc{ display:flex; flex-direction:column; align-items:center; gap:4px; padding:2px; }
+.ahc-ico{ width:26px; height:26px; border-radius:var(--rs); display:flex; align-items:center; justify-content:center; background:var(--s3); color:var(--text-2); }
+.ahc-ico svg{ width:14px; height:14px; }
+.ahc-lbl{ font-size:9px; font-weight:600; letter-spacing:0.3px; text-transform:uppercase; color:var(--text-3); white-space:nowrap; max-width:72px; overflow:hidden; text-overflow:ellipsis; }
+
+/* staff row — avatar and text */
+.mx-cell{ display:flex; align-items:center; gap:9px; }
+.mx-avi{ width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:#fff; flex-shrink:0; }
+.mx-sname{ font-size:12.5px; font-weight:500; color:var(--text-1); line-height:1.25; }
+.mx-srole{ font-size:10.5px; color:var(--text-3); line-height:1; }
+
+/* ── ACCESS TOGGLE — the most precisely sized element ──
+   Outer box: 32×32px, border-radius 6px
+   Inner SVG:  exactly 14×14px, centred, no scaling
+   Stroke:     2px uniform (set in JS template)
+   States communicate exclusively through background + border + icon color
+   No transform on hover — only a subtle box-shadow lift
+────────────────────────────────────────────────────── */
+.ac-tog{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:32px; height:32px; border-radius:6px;
+  cursor:pointer; border:1.5px solid transparent;
+  transition:box-shadow 0.16s ease, transform 0.16s var(--spring);
+  position:relative;
+}
+.ac-tog:hover{ box-shadow:var(--sh-md); transform:scale(1.14); z-index:2; }
+.ac-tog:active{ transform:scale(0.9); box-shadow:none; }
+
+/* tooltip — monospace, 10px, appears above */
+.ac-tog::after{
+  content:attr(data-tip);
+  position:absolute; bottom:calc(100% + 7px); left:50%;
+  transform:translateX(-50%) translateY(4px) scale(0.85);
+  background:var(--text-1); color:var(--bg);
+  font-size:10px; font-weight:500; font-family:var(--mono);
+  padding:3px 8px; border-radius:4px; white-space:nowrap;
+  opacity:0; pointer-events:none;
+  transition:opacity 0.15s ease, transform 0.18s var(--spring);
+  box-shadow:var(--sh-sm);
+}
+.ac-tog:hover::after{ opacity:1; transform:translateX(-50%) translateY(0) scale(1); }
+
+/* state colours — background tint, matching border, icon colour via `color` */
+.ac-full  { background:var(--staff-bg); border-color:rgba(22,163,74,0.45);  color:var(--ac-full); }
+.ac-read  { background:#EFF4FF;          border-color:rgba(37,99,235,0.35);  color:var(--ac-read); }
+.ac-none  { background:var(--s2);         border-color:var(--border-md);       color:var(--text-3); }
+.ac-denied{ background:var(--deny-bg);   border-color:rgba(220,38,38,0.4);   color:var(--ac-denied); }
+
+/* flash animation when cell changes */
+@keyframes cellFlash{
+  0%  { box-shadow:0 0 0 5px rgba(79,95,212,0.3); }
+  100%{ box-shadow:none; }
+}
+.ac-tog.flashed{ animation:cellFlash 0.4s var(--ease); }
+
+/* ══════════════════════════════════════════════════════
+   CHANGE LOG
+══════════════════════════════════════════════════════ */
+.log-wrap{ background:var(--surface); border:1px solid var(--border); border-radius:var(--rl); overflow:hidden; }
+.log-head{ padding:14px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; }
+.log-title{ font-family:var(--font-d); font-size:13.5px; font-weight:700; color:var(--text-1); letter-spacing:-0.3px; flex:1; }
+.log-live{ display:flex; align-items:center; gap:5px; font-size:10.5px; color:var(--staff-a); font-weight:600; }
+.log-live-dot{ width:6px; height:6px; border-radius:50%; background:var(--staff-a); animation:pulse 1.8s ease infinite; }
+.log-list{ padding:6px 8px; max-height:240px; overflow-y:auto; }
+.log-item{ display:flex; align-items:flex-start; gap:10px; padding:9px 8px; border-radius:var(--rm); transition:background 0.12s; animation:logIn 0.28s var(--ease) both; }
+@keyframes logIn{ from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:none} }
+.log-item:hover{ background:var(--s2); }
+
+/* log icon — 28×28, 14×14 SVG — same icon set as matrix */
+.log-ico{ width:28px; height:28px; border-radius:var(--rs); display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px; }
+.log-body{ flex:1; min-width:0; }
+.log-txt{ font-size:12.5px; color:var(--text-1); line-height:1.4; }
+.log-txt strong{ font-weight:600; }
+.log-ts{ font-size:10.5px; color:var(--text-3); font-family:var(--mono); margin-top:2px; }
+.log-pill{ display:inline-flex; align-items:center; padding:1px 6px; border-radius:6px; font-size:10px; font-weight:600; }
+.lp-full  { background:var(--staff-bg); color:var(--staff-a); }
+.lp-read  { background:var(--admin-bg); color:var(--admin-a); }
+.lp-none  { background:var(--s2);       color:var(--text-2); }
+.lp-denied{ background:var(--deny-bg);  color:var(--deny-a); }
+.log-arrow{ display:inline-flex; align-items:center; vertical-align:middle; margin:0 3px; opacity:0.35; }
+.log-arrow svg{ width:10px; height:10px; }
+
+.gp-empty{ text-align:center; padding:32px 16px; color:var(--text-3); font-size:12.5px; line-height:1.6; }
+.gp-empty svg{ margin:0 auto 10px; display:block; opacity:0.35; width:28px; height:28px; }
+
+/* ══════════════════════════════════════════════════════
+   SIDE PANEL
+══════════════════════════════════════════════════════ */
+.overlay{ position:fixed; inset:0; background:rgba(0,0,0,0.2); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); z-index:200; opacity:0; pointer-events:none; transition:opacity 0.3s ease; }
+.overlay.open{ opacity:1; pointer-events:all; }
+.panel{ position:fixed; top:0; right:0; bottom:0; width:420px; max-width:92vw; background:var(--surface); border-left:1px solid var(--border); z-index:201; transform:translateX(108%); transition:transform 0.38s var(--ease); display:flex; flex-direction:column; overflow:hidden; box-shadow:var(--sh-panel); }
+.panel.open{ transform:translateX(0); }
+
+.p-strip{ height:4px; flex-shrink:0; background:var(--admin-a); }
+
+.p-head{ padding:18px 20px 16px; border-bottom:1px solid var(--border); flex-shrink:0; }
+.ph-row1{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.ph-avi{ width:50px; height:50px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-family:var(--font-d); font-weight:800; font-size:18px; flex-shrink:0; color:#fff; animation:aviIn 0.4s var(--spring) both; }
+@keyframes aviIn{ from{transform:scale(0.7) rotate(-8deg);opacity:0} to{transform:none;opacity:1} }
+.ph-name{ font-family:var(--font-d); font-size:18px; font-weight:800; color:var(--text-1); letter-spacing:-0.5px; line-height:1.2; margin-bottom:3px; }
+.ph-meta{ font-size:11px; color:var(--text-3); font-family:var(--mono); }
+.ph-close{ width:30px; height:30px; border-radius:var(--rs); border:1px solid var(--border); background:transparent; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-2); transition:all 0.15s; flex-shrink:0; }
+.ph-close:hover{ background:var(--s2); border-color:var(--border-md); transform:rotate(90deg); }
+.ph-close svg{ width:14px; height:14px; }
+.ph-banner{ display:flex; align-items:center; gap:11px; padding:10px 13px; border-radius:var(--rm); border:1px solid var(--admin-b2); background:var(--admin-bg); animation:bannerIn 0.35s var(--ease) 0.08s both; }
+@keyframes bannerIn{ from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:none} }
+.ph-b-ico{ width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--surface); }
+.ph-b-ico svg{ width:16px; height:16px; }
+.ph-blbl{ font-size:12px; font-weight:700; color:var(--admin-t); }
+.ph-bdesc{ font-size:11px; color:var(--admin-t); opacity:0.7; margin-top:1px; }
+
+.p-body{ flex:1; overflow-y:auto; padding:18px 20px; }
+.psec{ margin-bottom:22px; }
+.psec-t{ font-size:10px; font-weight:700; letter-spacing:0.7px; text-transform:uppercase; color:var(--text-3); margin-bottom:10px; display:flex; align-items:center; gap:6px; }
+.psec-t::after{ content:''; flex:1; height:1px; background:var(--border); }
+.drow{ display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid var(--border); font-size:13px; }
+.drow:last-child{ border-bottom:none; }
+.dlbl{ color:var(--text-3); font-size:12px; }
+.dval{ color:var(--text-1); font-weight:500; font-size:12.5px; text-align:right; }
+
+/* permission row in panel
+   Layout: [36×36 asset icon] [name+type flex-1] [4 text-only buttons]
+   Icon container matches asset list: 36×36, rs border-radius, s2 background
+   Buttons: text only, no icons — cleaner at small size, avoids icon noise */
+.perm-row{ display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:var(--rm); border:1px solid var(--border); margin-bottom:8px; transition:border-color 0.18s, background 0.18s, transform 0.18s var(--spring); animation:permIn 0.28s var(--ease) both; }
+@keyframes permIn{ from{opacity:0;transform:translateX(8px)} to{opacity:1;transform:none} }
+.perm-row:hover{ border-color:var(--border-md); background:var(--s2); transform:translateX(-2px); }
+.perm-ico{ width:34px; height:34px; border-radius:var(--rs); display:flex; align-items:center; justify-content:center; background:var(--s2); flex-shrink:0; color:var(--text-2); transition:background 0.15s; }
+.perm-row:hover .perm-ico{ background:var(--s3); }
+.perm-ico svg{ width:15px; height:15px; }
+.perm-info{ flex:1; min-width:0; }
+.perm-name{ font-weight:600; font-size:13px; color:var(--text-1); }
+.perm-type{ font-size:11px; color:var(--text-3); }
+
+/* permission buttons — text only, 4 states as coloured pill buttons
+   Height 24px, padding 0 8px, mono font 10px bold
+   Active state uses the same palette as the matrix cell but as text only */
+.perm-ctrls{ display:flex; gap:3px; align-items:center; flex-shrink:0; }
+.pb{
+  height:24px; padding:0 8px; border-radius:5px;
+  font-size:10px; font-weight:700; font-family:var(--mono);
+  cursor:pointer; border:1.5px solid transparent;
+  transition:all 0.14s var(--spring); white-space:nowrap;
+  display:inline-flex; align-items:center; justify-content:center;
+  letter-spacing:0.2px;
+}
+.pb:hover{ transform:scale(1.07); }
+.pb:active{ transform:scale(0.93); }
+.pb.ac-full  { background:var(--staff-bg); border-color:rgba(22,163,74,0.4);  color:var(--ac-full); }
+.pb.ac-read  { background:#EFF4FF;          border-color:rgba(37,99,235,0.35);  color:var(--ac-read); }
+.pb.ac-none  { background:var(--s2);         border-color:var(--border-md);       color:var(--text-3); }
+.pb.ac-denied{ background:var(--deny-bg);   border-color:rgba(220,38,38,0.35);  color:var(--ac-denied); }
+.pb.inactive { background:transparent; border-color:var(--border); color:var(--text-3); opacity:0.4; }
+.pb.inactive:hover{ opacity:0.7; transform:scale(1.04); }
+
+.p-foot{ padding:13px 20px; border-top:1px solid var(--border); display:flex; gap:8px; flex-shrink:0; }
+
+/* ── BUTTONS ── */
+.btn{ display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:var(--rm); font-size:13px; font-weight:500; font-family:var(--font); cursor:pointer; transition:all 0.15s var(--spring); border:1px solid transparent; white-space:nowrap; }
+.btn:active{ transform:scale(0.95); }
+.btn-p{ background:var(--text-1); color:var(--bg); border-color:var(--text-1); }
+.btn-p:hover{ opacity:0.84; }
+.btn-g{ background:transparent; color:var(--text-2); border-color:var(--border); }
+.btn-g:hover{ background:var(--s2); border-color:var(--border-md); color:var(--text-1); }
+.btn-danger{ background:var(--deny-bg); color:var(--deny-a); border-color:var(--deny-b2); }
+.btn-danger:hover{ background:var(--deny-b2); }
+
+/* ── TOASTS ── */
+.toasts{ position:fixed; bottom:22px; right:22px; z-index:9999; display:flex; flex-direction:column-reverse; gap:7px; pointer-events:none; }
+.toast{ background:var(--text-1); color:var(--bg); padding:10px 14px; border-radius:var(--rm); font-size:13px; font-weight:500; box-shadow:var(--sh-lg); display:flex; align-items:center; gap:9px; pointer-events:all; max-width:320px; animation:toastIn 0.3s var(--spring) both; }
+.toast.out{ animation:toastOut 0.22s ease forwards; }
+/* toast icon: 22×22 rounded square, same colour family as action */
+.toast-ico{ width:22px; height:22px; border-radius:5px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+@keyframes toastIn { from{opacity:0;transform:translateY(10px) scale(0.93)} to{opacity:1;transform:none} }
+@keyframes toastOut{ from{opacity:1;transform:none} to{opacity:0;transform:translateY(-8px) scale(0.95)} }
+
+/* ── ENTRY ANIMATIONS ── */
+.fi{ opacity:0; transform:translateY(10px); animation:fadeUp 0.38s var(--ease) forwards; }
+.fi1{animation-delay:0.04s}.fi2{animation-delay:0.09s}.fi3{animation-delay:0.14s}.fi4{animation-delay:0.19s}
+@keyframes fadeUp{ to{opacity:1;transform:none} }
+
+/* ── RESPONSIVE ── */
+@media(max-width:1024px){ .gov-layout{grid-template-columns:1fr} }
+@media(max-width:520px){ .search-box{display:none} .stat-strip{grid-template-columns:1fr 1fr} .perm-ctrls{flex-wrap:wrap} }
+
+/* ════ ENHANCEMENTS ════ */
+/* Cursor glow */
+.cg{position:fixed;width:460px;height:460px;border-radius:50%;background:radial-gradient(circle,rgba(79,95,212,.055) 0%,transparent 70%);pointer-events:none;z-index:0;transform:translate(-50%,-50%);transition:left .07s linear,top .07s linear;will-change:left,top}
+/* Particles */
+.particles{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.particle{position:absolute;border-radius:50%;animation:floatUp var(--dur) ease-in-out infinite var(--delay);opacity:0}
+@keyframes floatUp{0%{transform:translateY(0) scale(1);opacity:0}15%{opacity:.6}85%{opacity:.15}100%{transform:translateY(-85vh) scale(.25);opacity:0}}
+/* Ripple */
+.ripple{position:absolute;border-radius:50%;background:rgba(79,95,212,.2);transform:scale(0);animation:rippleAnim .6s ease-out forwards;pointer-events:none;z-index:50}
+@keyframes rippleAnim{to{transform:scale(4.5);opacity:0}}
+/* Matrix crosshair */
+.mx-row-hl{background:rgba(79,95,212,.045)!important}
+.mx-col-hl{background:rgba(79,95,212,.07)!important}
+/* Cell spring pop */
+@keyframes cellPop{0%{transform:scale(0.7)}55%{transform:scale(1.24)}100%{transform:scale(1)}}
+.ac-tog.popped{animation:cellPop .38s cubic-bezier(.34,1.56,.64,1)}
+/* Staff selected avatar ring pulse */
+@keyframes selRing{0%,100%{box-shadow:0 0 0 0 rgba(79,95,212,.5)}60%{box-shadow:0 0 0 8px rgba(79,95,212,0)}}
+.staff-card.selected .s-avi{animation:selRing 2s ease-in-out infinite}
+/* Stat value flash on change */
+@keyframes valFlash{0%{color:var(--admin-a);transform:scale(1.15)}100%{color:var(--text-1);transform:scale(1)}}
+.sc-val.flashing{animation:valFlash .55s cubic-bezier(.22,1,.36,1)}
+/* Stat card hover shine sweep */
+.sc::before{content:'';position:absolute;top:0;left:-100%;width:55%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);transform:skewX(-20deg);pointer-events:none;transition:none}
+.sc:hover::before{left:165%;transition:left .55s ease}
+/* Hamburger button */
+.ham{display:none;width:34px;height:34px;border-radius:var(--rs);border:1px solid var(--border);background:var(--surface);flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;padding:8px;transition:background .15s;flex-shrink:0}
+.ham:hover{background:var(--s2)}
+.ham span{display:block;width:15px;height:1.5px;background:var(--text-2);border-radius:2px;transition:all .28s cubic-bezier(.34,1.56,.64,1);transform-origin:center}
+.ham.open span:nth-child(1){transform:translateY(6.5px) rotate(45deg);background:var(--admin-a)}
+.ham.open span:nth-child(2){opacity:0;transform:scaleX(0)}
+.ham.open span:nth-child(3){transform:translateY(-6.5px) rotate(-45deg);background:var(--admin-a)}
+/* Mobile sidebar */
+@media(max-width:768px){
+  .ham{display:flex}
+  .sidebar{position:fixed;left:0;top:0;height:100%;width:232px!important;border-right:1px solid var(--border)!important;transform:translateX(-108%);transition:transform .34s cubic-bezier(.22,1,.36,1);z-index:300;box-shadow:var(--sh-lg)}
+  .sidebar.sb-open{transform:translateX(0)}
+  .topbar{padding:0 14px} .content{padding:14px 16px} .tb-mode{display:none} .search-box{width:160px} .panel{width:100%;max-width:100%}
+}
+/* Sidebar nav item stagger */
+.sb-nav .nav-item{opacity:0;animation:sbItemIn .32s cubic-bezier(.22,1,.36,1) both}
+@keyframes sbItemIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+/* Topbar animate-in */
+.topbar{animation:tbarIn .42s cubic-bezier(.22,1,.36,1) both}
+@keyframes tbarIn{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+/* Activity log entry */
+.log-item.activity-log{border-left:2px solid var(--staff-a);margin-left:2px;padding-left:10px}
+/* Live beacon ring */
+.log-live-dot{position:relative}
+.log-live-dot::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:1.5px solid var(--staff-a);animation:beaconOut 1.5s ease-out infinite}
+@keyframes beaconOut{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(2.2)}}
+/* Panel section stagger */
+@keyframes panelSecIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.p-body .psec{opacity:0;animation:panelSecIn .35s cubic-bezier(.22,1,.36,1) both}
+.p-body .psec:nth-child(2){animation-delay:.07s}
+/* Search match highlight */
+mark.hl{background:rgba(79,95,212,.14);color:var(--admin-a);border-radius:2px;font-weight:600;padding:0 1px}
+</style>
+</head>
+<body>
+<div class="cg" id="cg"></div>
+<div class="particles" id="particles"></div>
+<div class="shell">
+
+<!-- ═════════ SIDEBAR ═════════ -->
+<aside class="sidebar">
+  <div class="sb-head">
+    <div class="brand" style="cursor:pointer" onclick="location.href='https://37.60.240.177/northstar/product/'">
+      <div class="brand-mark">
+        <img src="/northstar/OETI%20(1).png" alt="AuditTrack"/>
+      </div>
+      <div>
+        <div class="brand-name">AuditTrack</div>
+        <div class="brand-sub">Records Bureau</div>
+      </div>
+    </div>
+  </div>
+  <nav class="sb-nav">
+    <div class="nav-sec">
+      <div class="nav-lbl">Overview</div>
+      <div class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Audit Dashboard
+      </div>
+      <div class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        All Records
+      </div>
+    </div>
+    <div class="nav-sec">
+      <div class="nav-lbl">SuperAdmin</div>
+      <div class="nav-item on">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+        Access Governance
+      </div>
+      <div class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+        Role Management
+        <span class="nav-badge">3</span>
+      </div>
+      <div class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Audit Log
+      </div>
+    </div>
+    <div class="nav-sec">
+      <div class="nav-lbl">System</div>
+      <div class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+        Configuration
+      </div>
+    </div>
+  </nav>
+  <div class="sb-foot">
+    <div class="user-row">
+      <div class="sb-avi">SA</div>
+      <div>
+        <div class="u-name">Super Admin</div>
+        <div class="super-badge">
+          <svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          SUPERADMIN
+        </div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═════════ MAIN ═════════ -->
+<div class="main">
+  <header class="topbar" id="topbar">
+    <button class="ham" id="ham" onclick="toggleSidebar()" aria-label="Toggle menu"><span></span><span></span><span></span></button>
+    <div class="tb-title">Access Governance</div>
+    <div class="tb-mode"><div class="mode-dot"></div>SuperAdmin Mode</div>
+    <div class="search-box">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="global-search" placeholder="Search staff or assets…"/>
+    </div>
+    <div class="ib" title="Broadcast policy change" onclick="broadcastChange()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.19 1.18a2 2 0 012-.18h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92z"/></svg>
+    </div>
+    <div class="ib" title="Export access report" onclick="exportReport()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    </div>
+    <div class="ib" title="Notifications">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+      <div class="dot"></div>
+    </div>
+  </header>
+
+  <div class="content" id="content">
+
+    <!-- STATS -->
+    <div class="stat-strip fi fi1">
+      <div class="sc s-staff">
+        <div class="sc-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+        </div>
+        <div class="sc-lbl">Staff Members</div>
+        <div class="sc-val" id="sv-staff">0</div>
+        <div class="sc-note">Across all roles</div>
+      </div>
+      <div class="sc s-assets">
+        <div class="sc-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        </div>
+        <div class="sc-lbl">Governed Assets</div>
+        <div class="sc-val" id="sv-assets">0</div>
+        <div class="sc-note">Active resources</div>
+      </div>
+      <div class="sc s-rules">
+        <div class="sc-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        </div>
+        <div class="sc-lbl">Active Rules</div>
+        <div class="sc-val" id="sv-rules">0</div>
+        <div class="sc-note">Non-none permissions</div>
+      </div>
+      <div class="sc s-denied">
+        <div class="sc-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+        </div>
+        <div class="sc-lbl">Denied Access</div>
+        <div class="sc-val" id="sv-denied">0</div>
+        <div class="sc-note">Blocked combinations</div>
+      </div>
+    </div>
+
+    <!-- TWO COL -->
+    <div class="gov-layout fi fi2">
+      <div class="gov-panel">
+        <div class="gp-head">
+          <div class="gp-ico blue">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+          </div>
+          <div><div class="gp-title">Staff Members</div><div class="gp-sub">Click to inspect &amp; edit access</div></div>
+          <div class="gp-ct" id="staff-ct">—</div>
+        </div>
+        <div class="gp-search">
+          <div class="gp-si">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="staff-search" placeholder="Filter staff…"/>
+          </div>
+        </div>
+        <div class="gp-list" id="staff-list"></div>
+      </div>
+
+      <div class="gov-panel">
+        <div class="gp-head">
+          <div class="gp-ico green">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </div>
+          <div><div class="gp-title">Assets &amp; Profiles</div><div class="gp-sub">Records, documents, dashboards</div></div>
+          <div class="gp-ct" id="asset-ct">—</div>
+        </div>
+        <div class="gp-search">
+          <div class="gp-si">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="asset-search" placeholder="Filter assets…"/>
+          </div>
+        </div>
+        <div class="gp-list" id="asset-list"></div>
+      </div>
+    </div>
+
+    <!-- MATRIX -->
+    <div class="matrix-wrap fi fi3">
+      <div class="matrix-head">
+        <div class="mx-title">Access Matrix</div>
+        <div class="mx-legend">
+          <div class="mxl"><div class="mxl-swatch" style="background:var(--ac-full)"></div>Full</div>
+          <div class="mxl"><div class="mxl-swatch" style="background:var(--ac-read)"></div>Read</div>
+          <div class="mxl"><div class="mxl-swatch" style="background:var(--ac-none)"></div>None</div>
+          <div class="mxl"><div class="mxl-swatch" style="background:var(--ac-denied)"></div>Denied</div>
+          <div class="mx-hint">Click any cell to cycle</div>
+        </div>
+      </div>
+      <div class="matrix-scroll">
+        <table class="mx-table" id="mx-table"></table>
+      </div>
+    </div>
+
+    <!-- LOG -->
+    <div class="log-wrap fi fi4">
+      <div class="log-head">
+        <div class="log-title">Change Log</div>
+        <div class="log-live"><div class="log-live-dot"></div>Live</div>
+        <button class="btn btn-g" style="margin-left:8px;font-size:12px;padding:5px 10px" onclick="clearLog()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+          Clear
+        </button>
+      </div>
+      <div class="log-list" id="log-list">
+        <div class="gp-empty">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          No changes yet — modify access above to see the log.
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<div class="overlay" id="overlay" onclick="closePanel()"></div>
+<div class="panel" id="panel">
+  <div class="p-strip"></div>
+  <div class="p-head" id="p-head"></div>
+  <div class="p-body" id="p-body"></div>
+  <div class="p-foot" id="p-foot"></div>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════
+   SVG ICON LIBRARY
+   All icons: viewBox="0 0 24 24", stroke="currentColor",
+   stroke-width="1.75", stroke-linecap="round", stroke-linejoin="round"
+   Rendered with explicit width+height on the <svg> element.
+   No fill icons. Consistent visual weight everywhere.
+══════════════════════════════════════════════════════ */
+function icon(path, w=16, h=16, sw=1.75){
+  return `<svg width="${w}" height="${h}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+}
+
+// Access state icons — 14×14, stroke-width 2 (slightly heavier for legibility at small size)
+// These are the ONLY icons placed inside the 32×32 matrix cells.
+const AC_ICONS = {
+  full:   icon('<polyline points="20 6 9 17 4 12"/>',                                                                     14,14,2.2),
+  read:   icon('<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',               14,14,2),
+  none:   icon('<line x1="5" y1="12" x2="19" y2="12"/>',                                                                 14,14,2.2),
+  denied: icon('<circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>',                     14,14,2),
+};
+
+// Asset icons — 16×16 in list/panel containers, 14×14 in matrix column headers
+const ASSET_ICON = {
+  users:    p => icon('<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>',p,p),
+  chart:    p => icon('<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',p,p),
+  magnify:  p => icon('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',p,p),
+  shield:   p => icon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',p,p),
+  file:     p => icon('<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>',p,p),
+  code:     p => icon('<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',p,p),
+  send:     p => icon('<path d="M3 11l19-9-9 19-2-8-8-2z"/>',p,p),
+  folder:   p => icon('<path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>',p,p),
+  link:     p => icon('<path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/>',p,p),
+  server:   p => icon('<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>',p,p),
+};
+
+// Log direction arrow — used in log entries
+const ARROW_SVG = icon('<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>', 10, 10, 2);
+
+/* ══════════════════════════════════════════════════════
+   DATA
+══════════════════════════════════════════════════════ */
+const FIRST  = ['Lena','Joris','Lies','Warre','Hanne','Bram','Elien','Pieter','Silke','Ruben','Nathalie','Dries','Sofie','Arno','Katrien','Wout','Amber','Joren'];
+const LAST   = ['De Smedt','Van den Berg','Claes','Maes','Peeters','Janssen','Vermeersch','Desmet','Goossens','Willems','Leclercq','Bogaert','De Wolf','Nijs','Cools'];
+const DEPTS  = ['Operations','Finance','HR','Legal','Engineering','Compliance','Marketing','Procurement'];
+const ROLES  = ['Admin','Senior Staff','Junior Staff','Viewer'];
+const COLORS = ['#4F5FD4','#16A34A','#D97706','#DC2626','#7C3AED','#0891B2','#BE185D','#065F46','#92400E','#1D4ED8','#4338CA','#0F766E'];
+
+const ASSET_DEFS = [
+  {id:'a1',  name:'HR Profiles',       ico:'users',   type:'Profile',  desc:'Employee records and personal data'},
+  {id:'a2',  name:'Financial Ledger',  ico:'chart',   type:'Report',   desc:'Income, expenses and balance sheets'},
+  {id:'a3',  name:'Audit Records',     ico:'magnify', type:'Dataset',  desc:'Audit trail and sampling records'},
+  {id:'a4',  name:'Legal Documents',   ico:'shield',  type:'Document', desc:'Contracts, NDAs and compliance docs'},
+  {id:'a5',  name:'Operations Log',    ico:'file',    type:'Log',      desc:'Daily operations and incident reports'},
+  {id:'a6',  name:'Engineering Repo',  ico:'code',    type:'Codebase', desc:'Source code and technical documentation'},
+  {id:'a7',  name:'Communications',    ico:'send',    type:'Media',    desc:'Campaigns, broadcasts and announcements'},
+  {id:'a8',  name:'Board Reports',     ico:'folder',  type:'Report',   desc:'Executive summaries and board minutes'},
+  {id:'a9',  name:'Vendor Agreements', ico:'link',    type:'Document', desc:'Third-party agreements and SLAs'},
+  {id:'a10', name:'System Config',     ico:'server',  type:'Config',   desc:'Infrastructure and system settings'},
+];
+
+const AC_CYCLE  = ['full','read','none','denied'];
+const AC_LABELS = {full:'Full', read:'Read', none:'None', denied:'Denied'};
+const LOG_PILL  = {full:'lp-full', read:'lp-read', none:'lp-none', denied:'lp-denied'};
+const LOG_BG    = {full:'var(--staff-bg)', read:'var(--admin-bg)', none:'var(--s2)', denied:'var(--deny-bg)'};
+const ROLE_CLS  = {'Admin':'rb-admin','Senior Staff':'rb-senior','Junior Staff':'rb-junior','Viewer':'rb-viewer'};
+
+function rnd(a){ return a[Math.floor(Math.random()*a.length)]; }
+
+let staff=[], matrix={}, logs=[];
+let sfilt='', afilt='', selId=null;
+
+function genStaff(n=12){
+  return Array.from({length:n},(_,i)=>{
+    const fn=FIRST[i%FIRST.length], ln=LAST[i%LAST.length];
+    return{
+      id:`S${i+1}`, name:`${fn} ${ln}`,
+      init:`${fn[0]}${ln.replace(/\s.*/,'')[0]}`,
+      dept:rnd(DEPTS), role:i===0?'Admin':rnd(ROLES),
+      color:COLORS[i%COLORS.length],
+      email:`${fn.toLowerCase()}.${ln.split(' ').pop().toLowerCase()}@bureau.be`,
+      joined:`${rnd(['Jan','Mar','May','Sep','Oct'])} ${rnd(['2021','2022','2023','2024'])}`,
+    };
+  });
+}
+
+function initMatrix(){
+  staff.forEach(s=>{
+    if(!matrix[s.id]) matrix[s.id]={};
+    ASSET_DEFS.forEach(a=>{
+      if(matrix[s.id][a.id]===undefined){
+        if(s.role==='Admin')             matrix[s.id][a.id]='full';
+        else if(s.role==='Senior Staff') matrix[s.id][a.id]=rnd(['full','read','read']);
+        else if(s.role==='Junior Staff') matrix[s.id][a.id]=rnd(['read','none','none']);
+        else                             matrix[s.id][a.id]=rnd(['read','none','denied']);
+      }
+    });
+  });
+}
+
+/* ── COUNTER ANIMATION ── */
+function animN(id,to){
+  const el=document.getElementById(id); if(!el) return;
+  const from=parseInt(el.textContent)||0;
+  const dur=700, t0=performance.now();
+  const step=t=>{
+    const p=Math.min((t-t0)/dur,1), e=1-Math.pow(1-p,3);
+    el.textContent=Math.round(from+(to-from)*e).toLocaleString();
+    if(p<1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function computeStats(){
+  let rules=0, denied=0;
+  Object.values(matrix).forEach(row=>Object.values(row).forEach(v=>{ if(v!=='none')rules++; if(v==='denied')denied++; }));
+  animN('sv-staff', staff.length);
+  animN('sv-assets', ASSET_DEFS.length);
+  animN('sv-rules', rules);
+  animN('sv-denied', denied);
+  document.getElementById('staff-ct').textContent=`${filtS().length} shown`;
+  document.getElementById('asset-ct').textContent=`${filtA().length} assets`;
+}
+
+function filtS(){ if(!sfilt) return staff; const q=sfilt.toLowerCase(); return staff.filter(s=>s.name.toLowerCase().includes(q)||s.dept.toLowerCase().includes(q)||s.role.toLowerCase().includes(q)); }
+function filtA(){ if(!afilt) return ASSET_DEFS; const q=afilt.toLowerCase(); return ASSET_DEFS.filter(a=>a.name.toLowerCase().includes(q)||a.type.toLowerCase().includes(q)); }
+
+/* ── RENDER STAFF ── */
+function renderStaff(){
+  const list=document.getElementById('staff-list');
+  const fs=filtS();
+  if(!fs.length){ list.innerHTML=`<div class="gp-empty">${ASSET_ICON.users(24)}<br>No staff matched.</div>`; return; }
+  list.innerHTML=fs.map((s,i)=>`
+    <div class="staff-card${selId===s.id?' selected':''}" style="animation-delay:${i*0.028}s" onclick="selectStaff('${s.id}')" data-sid="${s.id}">
+      <div class="s-avi" style="background:${s.color}">${s.init}</div>
+      <div style="flex:1;min-width:0">
+        <div class="s-name">${s.name}</div>
+        <div class="s-meta">${s.role} · ${s.dept}</div>
+      </div>
+      <span class="role-badge ${ROLE_CLS[s.role]||'rb-viewer'}">${s.role}</span>
+    </div>`).join('');
+}
+
+/* ── RENDER ASSETS ── */
+function renderAssets(){
+  const list=document.getElementById('asset-list');
+  const fa=filtA();
+  if(!fa.length){ list.innerHTML=`<div class="gp-empty">${ASSET_ICON.file(24)}<br>No assets matched.</div>`; return; }
+  list.innerHTML=fa.map((a,i)=>`
+    <div class="asset-card" style="animation-delay:${i*0.028}s">
+      <div class="a-ico-wrap">${ASSET_ICON[a.ico](16)}</div>
+      <div style="flex:1;min-width:0">
+        <div class="a-name">${a.name}</div>
+        <div class="a-desc">${a.desc}</div>
+      </div>
+      <span class="a-type">${a.type}</span>
+    </div>`).join('');
+}
+
+/* ── RENDER MATRIX ── */
+function renderMatrix(){
+  const fs=filtS(), fa=filtA();
+  const tbl=document.getElementById('mx-table');
+
+  // Header row: staff column + one column per asset
+  const head=`<thead><tr>
+    <th style="min-width:168px">Staff Member</th>
+    ${fa.map(a=>`<th class="a-th">
+      <div class="ahc">
+        <div class="ahc-ico">${ASSET_ICON[a.ico](14)}</div>
+        <div class="ahc-lbl" title="${a.name}">${a.name}</div>
+      </div>
+    </th>`).join('')}
+  </tr></thead>`;
+
+  // Body rows: one per staff member
+  const body=`<tbody>${fs.map((s,si)=>`
+    <tr style="animation-delay:${si*0.018}s">
+      <td>
+        <div class="mx-cell">
+          <div class="mx-avi" style="background:${s.color}">${s.init}</div>
+          <div>
+            <div class="mx-sname">${s.name}</div>
+            <div class="mx-srole">${s.role}</div>
+          </div>
+        </div>
+      </td>
+      ${fa.map(a=>{
+        const lv=matrix[s.id]?.[a.id]||'none';
+        return `<td class="a-td">
+          <div class="ac-tog ac-${lv}" data-tip="${AC_LABELS[lv]}" data-sid="${s.id}" data-aid="${a.id}" onclick="cycleCell(this)">
+            ${AC_ICONS[lv]}
+          </div>
+        </td>`;
+      }).join('')}
+    </tr>`).join('')}</tbody>`;
+
+  tbl.innerHTML=head+body;
+}
+
+/* ── CYCLE CELL ── */
+function cycleCell(el){
+  const sid=el.dataset.sid, aid=el.dataset.aid;
+  const cur=matrix[sid]?.[aid]||'none';
+  const next=AC_CYCLE[(AC_CYCLE.indexOf(cur)+1)%AC_CYCLE.length];
+  matrix[sid][aid]=next;
+  el.className=`ac-tog ac-${next}`;
+  el.setAttribute('data-tip',AC_LABELS[next]);
+  el.innerHTML=AC_ICONS[next];
+  el.classList.remove('flashed','popped'); void el.offsetWidth; el.classList.add('flashed','popped');
+  const s=staff.find(x=>x.id===sid), a=ASSET_DEFS.find(x=>x.id===aid);
+  addLog(s,a,cur,next);
+  computeStats();
+  if(selId===sid) buildBody(sid);
+}
+
+/* ── SELECT STAFF ── */
+function selectStaff(sid){ selId=sid; renderStaff(); openPanel(sid); }
+
+function openPanel(sid){
+  const s=staff.find(x=>x.id===sid); if(!s) return;
+  document.getElementById('p-head').innerHTML=`
+    <div class="ph-row1">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="ph-avi" style="background:${s.color}">${s.init}</div>
+        <div>
+          <div class="ph-name">${s.name}</div>
+          <div class="ph-meta">${s.email}</div>
+        </div>
+      </div>
+      <button class="ph-close" onclick="closePanel()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="ph-banner">
+      <div class="ph-b-ico">${ASSET_ICON.users(16)}</div>
+      <div>
+        <div class="ph-blbl">${s.role}</div>
+        <div class="ph-bdesc">${s.dept} · Joined ${s.joined}</div>
+      </div>
+    </div>`;
+
+  buildBody(sid);
+
+  document.getElementById('p-foot').innerHTML=`
+    <button class="btn btn-danger" style="flex:1" onclick="revokeAll('${sid}')">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+      Revoke All
+    </button>
+    <button class="btn btn-g" style="flex:1" onclick="grantAll('${sid}')">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/></svg>
+      Grant Read-All
+    </button>
+    <button class="btn btn-p" onclick="closePanel()">Done</button>`;
+
+  document.getElementById('overlay').classList.add('open');
+  document.getElementById('panel').classList.add('open');
+}
+
+function buildBody(sid){
+  const s=staff.find(x=>x.id===sid); if(!s) return;
+  const levels=['full','read','none','denied'];
+  const rows=ASSET_DEFS.map((a,i)=>{
+    const lv=matrix[sid]?.[a.id]||'none';
+    const btns=levels.map(l=>`<button class="pb ${l===lv?'ac-'+l:'inactive'}" onclick="setPerm('${sid}','${a.id}','${l}',this)">${AC_LABELS[l]}</button>`).join('');
+    return`<div class="perm-row" style="animation-delay:${i*0.035}s" data-aid="${a.id}">
+      <div class="perm-ico">${ASSET_ICON[a.ico](15)}</div>
+      <div class="perm-info">
+        <div class="perm-name">${a.name}</div>
+        <div class="perm-type">${a.type}</div>
+      </div>
+      <div class="perm-ctrls">${btns}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('p-body').innerHTML=`
+    <div class="psec">
+      <div class="psec-t">Staff Details</div>
+      <div>
+        <div class="drow"><span class="dlbl">Role</span><span class="dval"><span class="role-badge ${ROLE_CLS[s.role]||'rb-viewer'}">${s.role}</span></span></div>
+        <div class="drow"><span class="dlbl">Department</span><span class="dval">${s.dept}</span></div>
+        <div class="drow"><span class="dlbl">Email</span><span class="dval" style="font-family:var(--mono);font-size:11px">${s.email}</span></div>
+        <div class="drow"><span class="dlbl">Joined</span><span class="dval">${s.joined}</span></div>
+        <div class="drow"><span class="dlbl">Staff ID</span><span class="dval" style="font-family:var(--mono);font-size:11px">${s.id}</span></div>
+      </div>
+    </div>
+    <div class="psec">
+      <div class="psec-t">Asset Permissions</div>
+      ${rows}
+    </div>`;
+}
+
+function setPerm(sid,aid,level,btn){
+  const prev=matrix[sid]?.[aid]||'none';
+  matrix[sid][aid]=level;
+  const row=btn.closest('.perm-row');
+  const levels=['full','read','none','denied'];
+  row.querySelectorAll('.pb').forEach((b,i)=>{ b.className=`pb ${levels[i]===level?'ac-'+level:'inactive'}`; });
+  const s=staff.find(x=>x.id===sid), a=ASSET_DEFS.find(x=>x.id===aid);
+  addLog(s,a,prev,level);
+  // update matrix cell in place
+  const cell=document.querySelector(`[data-sid="${sid}"][data-aid="${aid}"]`);
+  if(cell){ cell.className=`ac-tog ac-${level}`; cell.setAttribute('data-tip',AC_LABELS[level]); cell.innerHTML=AC_ICONS[level]; cell.classList.remove('flashed'); void cell.offsetWidth; cell.classList.add('flashed'); }
+  computeStats();
+  toast(`${s.name} → ${a.name}: ${AC_LABELS[level]}`, level);
+}
+
+function revokeAll(sid){
+  const s=staff.find(x=>x.id===sid);
+  ASSET_DEFS.forEach(a=>{ matrix[sid][a.id]='denied'; });
+  addLog(s,{name:'All Assets'},'*','denied');
+  buildBody(sid); renderMatrix(); computeStats();
+  toast(`All access revoked for ${s.name}`,'denied');
+}
+
+function grantAll(sid){
+  const s=staff.find(x=>x.id===sid);
+  ASSET_DEFS.forEach(a=>{ matrix[sid][a.id]='read'; });
+  addLog(s,{name:'All Assets'},'*','read');
+  buildBody(sid); renderMatrix(); computeStats();
+  toast(`Read-all granted to ${s.name}`,'read');
+}
+
+function closePanel(){ selId=null; renderStaff(); document.getElementById('overlay').classList.remove('open'); document.getElementById('panel').classList.remove('open'); }
+
+/* ── LOG ── */
+function addLog(s,a,prev,next){
+  const ts=new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+  logs.unshift({s,a,prev,next,ts});
+  renderLog();
+}
+
+function renderLog(){
+  const ll=document.getElementById('log-list');
+  if(!logs.length){ ll.innerHTML=`<div class="gp-empty">${ASSET_ICON.file(28)}<br>No changes yet.</div>`; return; }
+  ll.innerHTML=logs.slice(0,40).map(l=>{
+    if(l.activity){
+      const ico=ASSET_ICON[l.a.ico]?ASSET_ICON[l.a.ico](14):AC_ICONS.read;
+      return`<div class="log-item activity-log">
+        <div class="log-ico" style="background:var(--staff-bg);color:var(--staff-a)">${ico}</div>
+        <div class="log-body">
+          <div class="log-txt"><strong>${l.s.name}</strong>&nbsp;<span style="color:var(--text-3);font-weight:400">${l.activity}</span>&nbsp;<strong>${l.a.name}</strong></div>
+          <div class="log-ts">${l.ts} · live activity</div>
+        </div>
+      </div>`;
+    }
+    const pc=LOG_PILL[l.next]||'lp-none', bg=LOG_BG[l.next]||'var(--s2)';
+    const prevLbl=l.prev==='*'?'various':(AC_LABELS[l.prev]||l.prev);
+    return`<div class="log-item">
+      <div class="log-ico" style="background:${bg};color:var(--text-2)">${AC_ICONS[l.next]||AC_ICONS.none}</div>
+      <div class="log-body">
+        <div class="log-txt">
+          <strong>${l.s.name||'System'}</strong>
+          <span class="log-arrow">${ARROW_SVG}</span>
+          <strong>${l.a.name}</strong>
+          &thinsp;<span class="log-pill ${pc}">${AC_LABELS[l.next]||l.next}</span>
+        </div>
+        <div class="log-ts">${l.ts} · was ${prevLbl}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function clearLog(){ logs=[]; renderLog(); toast('Change log cleared','none'); }
+
+/* ── SEARCH ── */
+document.getElementById('global-search').addEventListener('input',e=>{ sfilt=e.target.value.trim(); afilt=sfilt; renderStaff(); renderAssets(); renderMatrix(); computeStats(); });
+document.getElementById('staff-search').addEventListener('input',e=>{ sfilt=e.target.value.trim(); renderStaff(); renderMatrix(); computeStats(); });
+document.getElementById('asset-search').addEventListener('input',e=>{ afilt=e.target.value.trim(); renderAssets(); renderMatrix(); });
+
+/* ── ACTIONS ── */
+function broadcastChange(){
+  toast('Policy broadcast sent to all staff','full');
+  addLog({name:'SuperAdmin'},{name:'Policy Broadcast'},'*','broadcast');
+}
+function exportReport(){
+  const rows=[['Staff','Department','Role','Asset','Access Level']];
+  staff.forEach(s=>ASSET_DEFS.forEach(a=>rows.push([s.name,s.dept,s.role,a.name,AC_LABELS[matrix[s.id]?.[a.id]||'none']])));
+  const csv=rows.map(r=>r.map(v=>`"${v}"`).join(',')).join('\n');
+  const el=document.createElement('a');
+  el.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  el.download='access_report.csv'; el.click();
+  toast('Access report exported','read');
+}
+
+/* ── TOAST ── */
+const TOAST_META={
+  full:   {bg:'var(--staff-bg)',color:'var(--staff-a)',ico:AC_ICONS.full},
+  read:   {bg:'var(--admin-bg)',color:'var(--admin-a)',ico:AC_ICONS.read},
+  none:   {bg:'var(--s2)',      color:'var(--text-2)', ico:AC_ICONS.none},
+  denied: {bg:'var(--deny-bg)', color:'var(--deny-a)', ico:AC_ICONS.denied},
+};
+function toast(msg, type='read'){
+  const m=TOAST_META[type]||TOAST_META.read;
+  const c=document.getElementById('toasts');
+  const el=document.createElement('div');
+  el.className='toast';
+  el.innerHTML=`<div class="toast-ico" style="background:${m.bg};color:${m.color}">${m.ico}</div>${msg}`;
+  c.appendChild(el);
+  setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),240); },3200);
+}
+
+/* ── TOPBAR SHADOW ── */
+document.getElementById('content').addEventListener('scroll',e=>{
+  document.getElementById('topbar').classList.toggle('shadowed', e.target.scrollTop>4);
+});
+
+/* ── KEYBOARD ── */
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape') closePanel();
+  if((e.metaKey||e.ctrlKey)&&e.key==='k'){ e.preventDefault(); document.getElementById('global-search').focus(); }
+});
+
+/* ── INIT ── */
+staff=genStaff(12);
+initMatrix();
+renderStaff();
+renderAssets();
+renderMatrix();
+computeStats();
+
+/* ── CURSOR GLOW ── */
+const cgEl=document.getElementById('cg');
+window.addEventListener('mousemove',e=>{cgEl.style.left=e.clientX+'px';cgEl.style.top=e.clientY+'px';},{passive:true});
+
+/* ── PARTICLES ── */
+(function(){
+  const p=document.getElementById('particles');
+  const cols=['rgba(79,95,212,.45)','rgba(22,163,74,.4)','rgba(217,119,6,.38)','rgba(220,38,38,.32)','rgba(8,145,178,.38)'];
+  for(let i=0;i<18;i++){
+    const el=document.createElement('div');el.className='particle';
+    const sz=3+Math.random()*8;
+    el.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${55+Math.random()*45}%;background:radial-gradient(circle,${cols[i%cols.length]} 0%,transparent 70%);--dur:${11+Math.random()*13}s;--delay:-${Math.random()*15}s`;
+    p.appendChild(el);
+  }
+})();
+
+/* ── RIPPLE ── */
+function addRipple(e,el){
+  const r=el.getBoundingClientRect(),sz=Math.max(r.width,r.height)*2.2;
+  const d=document.createElement('div');d.className='ripple';
+  d.style.cssText=`width:${sz}px;height:${sz}px;left:${e.clientX-r.left-sz/2}px;top:${e.clientY-r.top-sz/2}px`;
+  el.appendChild(d);setTimeout(()=>d.remove(),650);
+}
+document.querySelectorAll('.nav-item,.sc,.ib,.btn').forEach(el=>{
+  el.style.position='relative';el.style.overflow='hidden';
+  el.addEventListener('click',e=>addRipple(e,el));
+});
+document.getElementById('staff-list').addEventListener('click',e=>{
+  const c=e.target.closest('.staff-card');
+  if(c){c.style.position='relative';c.style.overflow='hidden';addRipple(e,c);}
+});
+
+/* ── MATRIX CROSSHAIR ── */
+(function(){
+  const tbl=document.getElementById('mx-table');
+  let hlRow=null,hlCols=[];
+  function clearHL(){if(hlRow){hlRow.classList.remove('mx-row-hl');hlRow=null;}hlCols.forEach(c=>c.classList.remove('mx-col-hl'));hlCols=[];}
+  tbl.addEventListener('mouseover',e=>{
+    const cell=e.target.closest('td,th');if(!cell)return;clearHL();
+    const row=cell.closest('tr');
+    const ci=[...row.children].indexOf(cell);
+    if(row.parentElement.tagName==='TBODY'){hlRow=row;row.classList.add('mx-row-hl');}
+    tbl.querySelectorAll(`tr>td:nth-child(${ci+1}),tr>th:nth-child(${ci+1})`).forEach(c=>{c.classList.add('mx-col-hl');hlCols.push(c);});
+  });
+  tbl.addEventListener('mouseleave',clearHL);
+})();
+
+/* ── MOBILE HAMBURGER ── */
+function toggleSidebar(){
+  const sb=document.querySelector('.sidebar');
+  const h=document.getElementById('ham');
+  const isOpen=sb.classList.toggle('sb-open');
+  h.classList.toggle('open',isOpen);
+  if(window.innerWidth<=768) document.getElementById('overlay').classList.toggle('open',isOpen);
+}
+document.getElementById('overlay').addEventListener('click',()=>{
+  document.querySelector('.sidebar').classList.remove('sb-open');
+  const h=document.getElementById('ham');if(h)h.classList.remove('open');
+});
+
+/* ── LIVE ACTIVITY SIMULATION ── */
+(function(){
+  const VERBS=['accessed','queried','viewed','downloaded','opened','reviewed'];
+  setInterval(()=>{
+    if(!staff.length)return;
+    const s=staff[Math.floor(Math.random()*staff.length)];
+    const a=ASSET_DEFS[Math.floor(Math.random()*ASSET_DEFS.length)];
+    const lv=matrix[s.id]?.[a.id]||'none';
+    if(lv==='denied'||lv==='none')return;
+    const ts=new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+    logs.unshift({s,a,prev:lv,next:lv,ts,activity:VERBS[Math.floor(Math.random()*VERBS.length)]});
+    renderLog();
+    const dot=document.querySelector('.log-live-dot');
+    if(dot){dot.style.transform='scale(2.4)';setTimeout(()=>dot.style.transform='',320);}
+  },5500);
+})();
+
+/* ── NAV ITEM STAGGER ── */
+document.querySelectorAll('.sb-nav .nav-item').forEach((el,i)=>{
+  el.style.animationDelay=`${0.08+i*0.045}s`;
+});
+
+/* ── STAT CARD HOVER FLASH ── */
+document.querySelectorAll('.sc').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{
+    const v=el.querySelector('.sc-val');
+    if(v){v.classList.remove('flashing');void v.offsetWidth;v.classList.add('flashing');}
+  });
+});
+
+/* ── KEYBOARD SHORTCUT: ⌘K → focus search ── */
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();document.getElementById('global-search').focus();}
+  if(e.key==='Escape'){
+    closePanel();
+    document.querySelector('.sidebar').classList.remove('sb-open');
+    const h=document.getElementById('ham');if(h)h.classList.remove('open');
+    document.getElementById('overlay').classList.remove('open');
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+[Unit]
+Description=Veritas Document Forensics API
+After=network.target
+
+[Service]
+Type=exec
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/veritas
+
+# Load environment from .env file
+EnvironmentFile=/opt/veritas/.env
+
+ExecStart=/opt/veritas/.venv/bin/gunicorn backend.main:app \
+    --config /opt/veritas/gunicorn.conf.py
+
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/veritas/outputs
+
+[Install]
+WantedBy=multi-user.target
